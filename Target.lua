@@ -47,6 +47,7 @@ function T.Build(state, classFile, spells, layout)
   local size, spacing = P:Get("iconSize"), P:Get("rowSpacing")
   local closingUp = P:Get("closingUp")
   local resolved = Resolve(classFile, spells)
+  for key, e in pairs(resolved) do P:Track("target", key, e.ids) end
   local parts = { tostring(size), tostring(spacing), tostring(closingUp), tostring(P:Get("swipe")) }
   local keys = {}
   for key in pairs(resolved) do keys[#keys + 1] = key end

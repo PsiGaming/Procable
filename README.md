@@ -14,6 +14,8 @@ Your class's buffs, debuffs, procs and alerts in World of Warcraft: Forever, set
 
 **Crowd control you cast** shows in its own area: what disables or roots the enemy (e.g. Fear, Freezing Trap, Entangling Roots, Repentance, Psychic Scream, Mind Control) and, in a second area, your slows (e.g. Concussive Shot, Frost Trap, Curse of Exhaustion, Mind Flay). The icon shows while the effect is really up, with its time left, and disappears when it ends or breaks. On your target and focus always; on other enemies only with enemy nameplates on (General page). One checkbox per spell on your class page.
 
+**Procable Debug** comes in the same download: a small companion that collects data to help improve Procable (errors, your casts, what the crowd control displays did, Procable's cost per fight) into its own file, `ProcableDebug.lua` in your SavedVariables. It's only loaded while "Collect debug data" is ticked on the General page; off by default.
+
 Rows on the target keep their order and close up when a spell isn't up (off: every spell keeps its own fixed slot). Arcs ("reticles") sit beside your character and drain as the buff runs down; their size and distance are in the options.
 
 Debuffs on the target are yours only, unless a spell's "From others" setting is on (Curse of the Elements has it on by default). Only spells your character knows are shown. Missing-buff reminders work in combat too (the game itself hides them while the buff is up), warn you a set time before the buff runs out (a countdown; per reminder, e.g. Thorns 1.5 minutes, Demon Armor 3 minutes), and are hidden in rest areas (cities, inns) unless you switch that off. The clock swipe over icons is off by default (General page); the seconds left always show.

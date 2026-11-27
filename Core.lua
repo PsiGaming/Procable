@@ -37,12 +37,44 @@ function P:Call(label, fn, ...)
   local ok, err = pcall(fn, ...)
   if not ok then
     local text = label .. ": " .. tostring(err)
+    self:Debug("error", { text = text })
     if not shownErrors[text] then
       shownErrors[text] = true
       self:Print("|cffff4040error|r in " .. text)
     end
   end
   return ok
+end
+
+---------------------------------------------------------------------------
+-- Debug data: the companion addon Procable_Debug (same zip, loaded on demand) collects it into its own saved file
+-- when "Collect debug data" is on (General page). It sets P.debugSink when it loads; until then P:Debug does
+-- nothing, so without it Procable pays nothing.
+---------------------------------------------------------------------------
+
+function P:Debug(kind, data)
+  local sink = self.debugSink
+  if sink then pcall(sink, kind, data) end
+end
+
+-- Spell ID sets the displays track, by category and key (Target, Reminders, CrowdControl fill it when they build):
+-- the debug companion compares what's really on you and your target with them, out of combat.
+P.tracked = {}
+function P:Track(category, key, ids)
+  self.tracked[category] = self.tracked[category] or {}
+  self.tracked[category][key] = ids
+end
+
+-- Loads the debug companion (out of combat). Returns nothing; prints why when it can't.
+function P:LoadDebug()
+  self:OutOfCombat("load debug", function()
+    if self.debugSink then return end
+    local ok, loaded, reason = pcall(C_AddOns.LoadAddOn, "Procable_Debug")
+    if not ok or not loaded then
+      self:Print("couldn't load Procable_Debug (" .. tostring(ok and reason or loaded) .. "): is it installed and "
+        .. "enabled in the AddOns list?")
+    end
+  end)
 end
 
 function P.IsSecret(value)
@@ -150,6 +182,7 @@ end)
 P:On("PLAYER_LOGIN", function()
   P.classFile = select(2, UnitClass("player"))
   P:CheckCharacterKey()
+  if P:GetGlobal("debug.collect") then P:LoadDebug() end
   P:BuildLayout()
   P:BuildClass()
   if P.CreateMinimapButton then P:Call("minimap", P.CreateMinimapButton, P) end

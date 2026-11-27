@@ -405,6 +405,21 @@ pages[#pages + 1] = { title = "General", build = function(L)
         P:SyncOptions()
       end)
     end)
+  -- Debug data (2026-11-27): the companion addon Procable_Debug (same zip) collects data that helps improve
+  -- Procable into its own saved file; loaded only while this is on.
+  L:Heading("Debug data")
+  L:Text("Collects what helps improve Procable (errors, your casts, what the crowd control displays did, what's "
+    .. "really on you and your target out of combat, Procable's cost per fight) into its own file, ProcableDebug.lua "
+    .. "in your SavedVariables, written on /reload or logout. Off: nothing is loaded or collected.",
+    "GameFontDisableSmall")
+  L:Check("Collect debug data", nil, function() return P:GetGlobal("debug.collect") end, function(on)
+    P:SetGlobal("debug.collect", on)
+    if on then P:LoadDebug() end
+  end)
+  L:Button("Clear debug data", "Empties the debug file (takes effect at the next /reload or logout).", function()
+    if P.DebugClear then P.DebugClear() end
+  end)
+  L:EndRow()
   L:Heading("Other")
   L:Check("Minimap button", nil, function() return not P:GetGlobal("minimap.hide") end,
     function(on) P:SetGlobal("minimap.hide", not on); if P.UpdateMinimapButton then P:UpdateMinimapButton() end end)

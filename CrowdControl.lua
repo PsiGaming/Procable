@@ -152,6 +152,7 @@ function CC.Build()
     resolved[category] = Resolve(classFile, lists[category])
     for _, spell in ipairs(resolved[category]) do
       parts[#parts + 1] = category .. ":" .. spell.key .. "=" .. P.Spells.Signature(spell.ids)
+      P:Track(category, spell.key, spell.ids)
     end
   end
   local signature = table.concat(parts, ";")
@@ -180,20 +181,26 @@ end
 
 -- Whether a unit's display may show: the unit exists and isn't dead (our frame's opacity: fine in combat). When
 -- the game hides whether it's dead, the display stays as it is.
+-- Also returns what the game said, for the debug data: "exists" / "dead" as plain answers, or "secret".
 local function Alive(unit)
-  if unit == "player" then return true end
+  if unit == "player" then return true, "player" end
   local okE, exists = pcall(UnitExists, unit)
-  if okE and not P.IsSecret(exists) and not exists then return false end
+  local existsSecret = okE and P.IsSecret(exists)
+  if okE and not existsSecret and not exists then return false, "gone" end
   local okD, dead = pcall(UnitIsDead, unit)
-  if okD and not P.IsSecret(dead) and dead then return false end
-  return true
+  if not okD then return true, "dead: error" end
+  if P.IsSecret(dead) then return true, "dead: secret" end
+  if dead then return false, "dead" end
+  return true, existsSecret and "alive (exists: secret)" or "alive"
 end
 
 function CC.UpdateUnit(unit, refresh)
+  local alive, why = Alive(unit)
   for _, entry in ipairs(byUnit[unit] or {}) do
     if refresh then pcall(entry.container.UpdateAllAuras, entry.container) end
-    entry.holder:SetAlpha(Alive(unit) and 1 or 0)
+    entry.holder:SetAlpha(alive and 1 or 0)
   end
+  if byUnit[unit] then P:Debug("unit", { unit = unit, shown = alive, why = why, refresh = refresh and true or nil }) end
 end
 
 function CC.UpdateAll()
@@ -217,6 +224,7 @@ P:On("PLAYER_FOCUS_CHANGED", function() CC.UpdateUnit("focus", true) end)
 P:On("NAME_PLATE_UNIT_ADDED", function(_, unit) CC.UpdateUnit(unit, true) end)
 P:On("NAME_PLATE_UNIT_REMOVED", function(_, unit)
   for _, entry in ipairs(byUnit[unit] or {}) do entry.holder:SetAlpha(0) end
+  if byUnit[unit] then P:Debug("unit", { unit = unit, shown = false, why = "nameplate removed" }) end
 end)
 P:OnUnit("UNIT_HEALTH", "target", function() CC.UpdateUnit("target") end)
 P:OnUnit("UNIT_HEALTH", "focus", function() CC.UpdateUnit("focus") end)

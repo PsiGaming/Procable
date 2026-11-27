@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: Procable Debug
+## Notes: Collects debug data for Procable into its own file while "Collect debug data" is on in Procable's General settings. Loaded only then.
+## Author: Psipherious
+## Version: 0.1-test.04
+## Dependencies: Procable
+## LoadOnDemand: 1
+## SavedVariables: ProcableDebugDB
+## X-License: MIT
+
+Debug.lua

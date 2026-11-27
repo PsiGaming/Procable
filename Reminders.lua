@@ -83,6 +83,7 @@ function R.Build()
     if name and Enabled(reminder) and P.Spells.Knows(name) and next(ids) then
       local warn = Warn(classFile, reminder)
       due[#due + 1] = { reminder = reminder, ids = ids, warn = warn }
+      P:Track("reminders", reminder.key, ids)
       parts[#parts + 1] = reminder.key .. "=" .. P.Spells.Signature(ids) .. "/" .. warn
     end
   end

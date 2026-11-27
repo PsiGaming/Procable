@@ -2,9 +2,11 @@
 
 What was done and released when. Newest first. The current design is in `DESIGN.md`; this file is history.
 
-## 2026-11-27: `0.1-test.04` published (crowd control, Hunter, Curse of the Elements fix, enemy nameplates)
+## 2026-11-27: `0.1-test.04` published (crowd control, debug companion, Hunter, Curse of the Elements fix, enemy nameplates)
 
-2026-11-27: repository recreated with a clean history; version `0.1-test.04` published, then republished the same day with crowd control added (nobody had installed the first upload; same zip name, the author's choice). Tested with stubbed WoW functions only; **not yet seen in game** at release.
+2026-11-27: repository recreated with a clean history; version `0.1-test.04` published, then republished the same day with crowd control, and again with the debug companion and new default places for the CC areas (not yet installed anywhere; same zip name, the author's choice). Tested with stubbed WoW functions only; **not yet seen in game** at release.
+- Debug companion `Procable_Debug/` (same zip, loaded on demand, its own saved file; DESIGN.md §11b), "Collect debug data" on the General page.
+- Default places: Crowd control mirrors the Target area on the left at scale 1.2, Slows right below at 0.8.
 - Crowd control and slows (`CrowdControl.lua`, new areas "Crowd control" and "Slows"; DESIGN.md §13), one display per unit (target, focus, 40 nameplates), rows growing left; Concussive Shot moved from the Hunter's target row to Slows; a once-per-character notice when enemy nameplates are off.
 - Characters keyed by first and last name (old entries move over).
 - Hunter (basic support): Hunter's Mark (any Hunter's), Serpent Sting, Viper Sting on the target.
