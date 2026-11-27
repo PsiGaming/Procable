@@ -453,6 +453,7 @@ end, build = function(L)
   local module = P:ClassModule()
   if module and module.OptionsPage then
     module:OptionsPage(L)
+    if P.CrowdControl then P.CrowdControl.Options(L, P.classFile) end
   else
     L:Text("No ready-made setup for your class yet. Procable starts with Paladin, Warlock, Druid, Priest and "
       .. "Hunter; Mage comes next.", "GameFontHighlight")

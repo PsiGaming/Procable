@@ -107,15 +107,27 @@ local names = { [20154] = "Seal of Righteousness", [21084] = "Seal of Righteousn
   [440892] = "Curse of the Elements", [1311676] = "Curse of the Elements", [348] = "Immolate", [25309] = "Immolate", [172] = "Corruption", [980] = "Curse of Agony", [18265] = "Siphon Life",
   [99] = "Demoralizing Roar", [9898] = "Demoralizing Roar", [1160] = "Demoralizing Shout", [11556] = "Demoralizing Shout", [1822] = "Rake", [1823] = "Rake", [8921] = "Moonfire", [5570] = "Insect Swarm", [1126] = "Mark of the Wild", [21849] = "Gift of the Wild", [467] = "Thorns",
   [1243] = "Power Word: Fortitude", [21562] = "Prayer of Fortitude", [588] = "Inner Fire", [706] = "Demon Armor", [687] = "Demon Skin", [589] = "Shadow Word: Pain", [17] = "Power Word: Shield", [10901] = "Power Word: Shield", [7812] = "Sacrifice", [19443] = "Sacrifice", [1454] = "Life Tap", [770] = "Faerie Fire", [9907] = "Faerie Fire", [21183] = "Judgement of the Crusader", [20303] = "Judgement of the Crusader", [20185] = "Judgement of Light", [20186] = "Judgement of Wisdom", [20184] = "Judgement of Justice", [2944] = "Devouring Plague", [14914] = "Holy Fire",
-  [1130] = "Hunter's Mark", [14325] = "Hunter's Mark", [5116] = "Concussive Shot", [1978] = "Serpent Sting", [13549] = "Serpent Sting", [3034] = "Viper Sting", [1293241] = "Summon Hawk", [1312637] = "Summon Hawk" }
+  [1130] = "Hunter's Mark", [14325] = "Hunter's Mark", [5116] = "Concussive Shot", [1978] = "Serpent Sting", [13549] = "Serpent Sting", [3034] = "Viper Sting", [1293241] = "Summon Hawk", [1312637] = "Summon Hawk",
+  [853] = "Hammer of Justice", [5588] = "Hammer of Justice", [20066] = "Repentance", [2878] = "Turn Undead",
+  [5782] = "Fear", [6213] = "Fear", [6358] = "Seduction", [18223] = "Curse of Exhaustion", [710] = "Banish",
+  [8122] = "Psychic Scream", [605] = "Mind Control", [10911] = "Mind Control", [15407] = "Mind Flay",
+  [339] = "Entangling Roots", [1062] = "Entangling Roots", [2637] = "Hibernate",
+  [1499] = "Freezing Trap", [3355] = "Freezing Trap", [14308] = "Freezing Trap", [13809] = "Frost Trap", [13810] = "Frost Trap", [2974] = "Wing Clip" }
+-- Forever: first and last name (UnitName returns both too); no real realm name while loading
+LASTNAME = "Testlast"
+function UnitFullName() return "Tester", LASTNAME end
+UNITS = {}  -- unit token -> { exists = bool, dead = bool }
+function UnitExists(unit) local u = UNITS[unit]; if u == nil then return unit == "player" end return u.exists end
+function UnitIsDead(unit) local u = UNITS[unit]; return u ~= nil and u.dead == true end
+AnchorUtil = { FlowDirection = { Left = -1, Right = 1, Up = 1, Down = -1 } }
 C_Spell = { GetSpellName = function(id) return names[id] end, GetSpellTexture = function(id) return 100000 + id end }
 KNOWN = { [20154] = true, [20375] = true, [21084] = true }
 BOOKS = {
-  PALADIN = { 21084, 20375 },
-  WARLOCK = { 348, 25309, 172, 980, 440892, 687, 1454 },
-  DRUID = { 99, 5422, 1079, 1822, 8921, 1126, 467, 22842, 770 },
-  PRIEST = { 1243, 21562, 588, 589, 14914, 17 },
-  HUNTER = { 1130, 5116, 13549, 1293241 },
+  PALADIN = { 21084, 20375, 853, 20066 },
+  WARLOCK = { 348, 25309, 172, 980, 440892, 687, 1454, 5782, 18223 },
+  DRUID = { 99, 5422, 1079, 1822, 8921, 1126, 467, 22842, 770, 339, 2637 },
+  PRIEST = { 1243, 21562, 588, 589, 14914, 17, 8122, 605, 15407 },
+  HUNTER = { 1130, 5116, 13549, 1293241, 1499, 13809, 2974 },
 }
 C_SpellBook = {
   GetNumSpellBookSkillLines = function() return 1 end,

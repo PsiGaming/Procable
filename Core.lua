@@ -132,7 +132,10 @@ end
 function P:BuildClass()
   local module = self:ClassModule()
   if not module or not module.Build then return end
-  self:OutOfCombat("build class", function() module:Build() end)
+  self:OutOfCombat("build class", function()
+    module:Build()
+    if P.CrowdControl then P.CrowdControl.Build() end
+  end)
 end
 
 ---------------------------------------------------------------------------
@@ -146,6 +149,7 @@ end)
 
 P:On("PLAYER_LOGIN", function()
   P.classFile = select(2, UnitClass("player"))
+  P:CheckCharacterKey()
   P:BuildLayout()
   P:BuildClass()
   if P.CreateMinimapButton then P:Call("minimap", P.CreateMinimapButton, P) end

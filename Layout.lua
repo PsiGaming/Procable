@@ -8,9 +8,10 @@
 
 local _, P = ...
 
-local AREA_KEYS = { "target", "situational", "alerts" }
+local AREA_KEYS = { "target", "situational", "alerts", "cc", "slows" }
 P.AREA_KEYS = AREA_KEYS
-P.AREA_LABELS = { target = "Target", situational = "Situational", alerts = "Alerts" }
+P.AREA_LABELS = { target = "Target", situational = "Situational", alerts = "Alerts", cc = "Crowd control",
+  slows = "Slows" }
 local MOVER_COLOR = { 1, 0.72, 0.2 }  -- Procable's accent
 local ANCHOR_SIZE = 28
 

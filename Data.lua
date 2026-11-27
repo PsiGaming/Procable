@@ -4,7 +4,7 @@
 --   profiles[name]      only what the player changed in that profile ("overrides"); everything else comes from the
 --                       defaults below, so improved defaults in an update reach everyone except where they changed
 --                       something on purpose. "Universal" always exists and is every character's starting profile.
---   characters[key]     per character ("Name - Realm"): which profile it uses, and what Procable learned about it
+--   characters[key]     per character ("First Last"): which profile it uses, and what Procable learned about it
 --                       (e.g. the spell IDs of its seals, seen on it out of combat)
 --   global              settings that are the same everywhere (minimap button, mouse wheel on sliders, the grid)
 --
@@ -25,6 +25,10 @@ P.profileDefaults = {
     target = { x = 160, y = 80, scale = 1, alpha = 1 },       -- your debuffs on the target, top right
     situational = { x = -100, y = -50, scale = 1.4, alpha = 1 }, -- seal, always-up buffs, reminders, bottom left (decided 2026-11-27)
     alerts = { x = -260, y = 60, scale = 1, alpha = 1 },       -- big alerts (Divine Shield), off to the side
+    -- Your crowd control and your slows, above the character; their icons grow left from the area's right edge
+    -- (positions a first guess, to tune in game).
+    cc = { x = 0, y = 150, scale = 1, alpha = 1 },
+    slows = { x = 0, y = 105, scale = 1, alpha = 1 },
   },
   iconSize = 40,
   rowSpacing = 4,
@@ -87,8 +91,48 @@ end
 -- Setup
 ---------------------------------------------------------------------------
 
+-- A character's key: first and last name ("First Last"). Forever characters have both, and UnitFullName / UnitName
+-- return them as two values (not name and realm); there's no real realm name, only one megaserver per ruleset
+-- (knowledge, 2026-11-27). Older Procable versions keyed "First - <realm name>", which on Forever came out as
+-- "First - " (the realm name was still empty while the addon loaded), so two characters with the same first name
+-- shared one entry; P:CheckCharacterKey moves such an entry to the new key.
 function P:CharacterKey()
-  return tostring(UnitName("player")) .. " - " .. tostring(GetRealmName())
+  local first, last = UnitFullName("player")
+  first = tostring(first or UnitName("player"))
+  if type(last) == "string" and last ~= "" and not P.IsSecret(last) then return first .. " " .. last end
+  return first
+end
+
+local function OldKeys()
+  local first = tostring(UnitName("player"))
+  return { first .. " - " .. tostring(GetRealmName()), first .. " - " }
+end
+
+-- This character's entry under its current key, taking over an entry from an older key (or an earlier, still
+-- incomplete name) if there's none yet.
+local function TakeOver(db, key, ...)
+  if db.characters[key] then return db.characters[key] end
+  for i = 1, select("#", ...) do
+    local old = select(i, ...)
+    if old and old ~= key and db.characters[old] then
+      db.characters[key] = db.characters[old]
+      db.characters[old] = nil
+      return db.characters[key]
+    end
+  end
+  db.characters[key] = {}
+  return db.characters[key]
+end
+
+-- At login the full name is surely known (while the addon loads it may not be yet): if the key changed since
+-- InitData, the entry moves to it.
+function P:CheckCharacterKey()
+  local key = self:CharacterKey()
+  if key == self.charKey then return end
+  local char = TakeOver(self.db, key, self.charKey, unpack(OldKeys()))
+  if not char.profile or not self.db.profiles[char.profile] then char.profile = self.UNIVERSAL end
+  char.learned = char.learned or {}
+  self.char, self.charKey = char, key
 end
 
 function P:InitData()
@@ -100,11 +144,11 @@ function P:InitData()
   db.characters = db.characters or {}
   db.global = db.global or {}
   self.db = db
-  local char = db.characters[self:CharacterKey()] or {}
-  db.characters[self:CharacterKey()] = char
+  local key = self:CharacterKey()
+  local char = TakeOver(db, key, unpack(OldKeys()))
   if not char.profile or not db.profiles[char.profile] then char.profile = self.UNIVERSAL end
   char.learned = char.learned or {}
-  self.char = char
+  self.char, self.charKey = char, key
 end
 
 function P:ProfileName()

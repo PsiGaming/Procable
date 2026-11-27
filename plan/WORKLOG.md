@@ -2,10 +2,12 @@
 
 What was done and released when. Newest first. The current design is in `DESIGN.md`; this file is history.
 
-## 2026-11-27: `0.1-test.04` published (Hunter, Curse of the Elements fix, enemy nameplates)
+## 2026-11-27: `0.1-test.04` published (crowd control, Hunter, Curse of the Elements fix, enemy nameplates)
 
-2026-11-27: repository recreated with a clean history; version `0.1-test.04` published. Tested with stubbed WoW functions only; **not yet seen in game** at release.
-- Hunter (basic support): Hunter's Mark (any Hunter's), Concussive Shot, Serpent Sting, Viper Sting on the target.
+2026-11-27: repository recreated with a clean history; version `0.1-test.04` published, then republished the same day with crowd control added (nobody had installed the first upload; same zip name, the author's choice). Tested with stubbed WoW functions only; **not yet seen in game** at release.
+- Crowd control and slows (`CrowdControl.lua`, new areas "Crowd control" and "Slows"; DESIGN.md §13), one display per unit (target, focus, 40 nameplates), rows growing left; Concussive Shot moved from the Hunter's target row to Slows; a once-per-character notice when enemy nameplates are off.
+- Characters keyed by first and last name (old entries move over).
+- Hunter (basic support): Hunter's Mark (any Hunter's), Serpent Sting, Viper Sting on the target.
 - Curse of the Elements: Forever's own IDs (440892, 1311676, 1311677, 1311680); Vanilla's IDs don't exist on Forever, so it was never tracked.
 - Options: "Show enemy nameplates" (the game's own setting; in combat the change waits for the fight's end), and the open pages follow game settings changed elsewhere.
 - Plan: sources for class setups and crowd control / slows per class from the game client's tables (`RESEARCH.md` §0, `plan/tools/wago/cc.py`).
