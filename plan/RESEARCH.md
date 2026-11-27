@@ -100,6 +100,17 @@ Use **both**: the Cooldown Manager for the player's own spells (buffs, debuffs o
 - **Profiler:** `C_AddOnProfiler.IsEnabled`, `GetAddOnMetric(addon, metric)`, `GetOverallMetric`, `GetApplicationMetric`; metrics SessionAverageTime, RecentAverageTime, EncounterAverageTime, LastTime, PeakTime.
 - **Secret-value helpers:** `issecretvalue`, `issecrettable`, `canaccessvalue`, `canaccesstable`, `hasanysecretvalues`. Comparing a hidden value raises an error.
 
+## In-game results from the debug companion
+
+**`0.1-test.04`, 2026-11-27** (Paladin 31, Warlock, Druid; the file is kept with the author's private data, not in this repo):
+- **Lacerate per target: confirmed working** (the author: Lacerate, Rip and Rake up at once, 3 stacks on one enemy and 1 on another, switching targets showed each one's own).
+- **Fear's debuff is the cast's ID** (5782 on the target out of combat, matched to `cc:fear`).
+- **Crowd control on an enemy you don't target needs its nameplate:** with enemy nameplates off only the target was followed (the author saw it); with them on, a feared enemy's nameplate went away (`NAME_PLATE_UNIT_REMOVED` in combat, sometimes back a second later and gone again) once it ran beyond the nameplate distance, and its Fear icon with it. The game's `nameplateMaxDistance` is **45** (read in game by the author, 2026-11-27); a Fear runs further than that. A unit without a nameplate (and not your target or focus) has no unit token, so the game's aura display can't follow it. MageProcs has the same limit and doesn't guess either. Follow-up the same day: raising the distance to 60 made no visible difference, and **a nameplate exists only while its enemy is in the camera's view** (the author: a mob right beside them had a plate while looked at, none with the camera turned away). So the fleeing enemy mostly lost its plate by leaving the view. Decided: a guessed countdown for single-target CC (DESIGN.md §13), once test.05's probes show it can work.
+- **Dead units:** `UnitIsDead` answered plainly out of combat; still no case of a death read in combat (the one kill ended the fight in the same second).
+- **Judgement debuffs:** both Judgements were cast in combat, so no out-of-combat look at the target yet.
+- **Procable's cost:** recent average 0.03-0.28 ms per frame; one peak of 140-200 ms per session, most likely the login build (see DESIGN.md §13, one aura group per unit). test.05's debug `build` entries will show it.
+- **The debug log itself:** 245 of the 300 unit entries were empty units at login (fixed for test.05), and seals showed "not tracked" because they weren't registered (fixed).
+
 ## To confirm in game (PsiLab module)
 
 Results so far: PsiLab 0.1.10 file of 2026-11-27 (Paladin, Druid, Warlock; kept with the author's private data, not in this repo). Details also in `knowledge/forever-vs-vanilla.md`.

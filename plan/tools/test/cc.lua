@@ -4,15 +4,16 @@ local P = NS
 local function fire(event, ...) for _, f in ipairs(REGISTERED) do if rawget(f, "events")[event] then FIRE(f, "OnEvent", event, ...) end end end
 fire("ADDON_LOADED", "Procable"); fire("PLAYER_LOGIN"); fire("PLAYER_ENTERING_WORLD")
 
+-- One group per unit and category ("procable_<category>_<unit>"), all the category's IDs in it.
 local function entries(category)
   local units, spells, filters = {}, {}, {}
   for _, s in ipairs(SLOTS) do
-    local cat, unit, key = s.key:match("^procable_(%a+)_([%w]+)_(%w+)$")
+    local cat, unit = s.key:match("^procable_(%a+)_([%w]+)$")
     if cat == category then
       units[unit] = true
-      spells[key] = spells[key] or {}
       local ids = {} for id in pairs(s.options.candidateFilters.includeSpellIDs) do ids[#ids+1] = id end table.sort(ids)
-      spells[key] = table.concat(ids, ",") .. " (" .. s.filter .. ", order " .. tostring(s.options.layout.layoutIndex) .. ")"
+      local key = unit == "player" and "player" or "enemy"
+      spells[key] = table.concat(ids, ",") .. " (" .. s.filter .. ", max " .. tostring(s.options.maxFrameCount) .. ")"
       filters[unit] = s.filter
     end
   end
@@ -29,7 +30,7 @@ end
 -- the container of one unit in a category
 local function container(category, unit)
   for _, s in ipairs(SLOTS) do
-    if s.key:match("^procable_" .. category .. "_" .. unit .. "_") then return s.container end
+    if s.key == "procable_" .. category .. "_" .. unit then return s.container end
   end
 end
 local c = container("cc", "nameplate3") or container("slows", "nameplate3")

@@ -72,6 +72,17 @@ print("in combat: setting still", CVARS.nameplateShowEnemies)
 INCOMBAT = false; fire("PLAYER_REGEN_ENABLED")
 print("after the fight: setting", CVARS.nameplateShowEnemies)
 
+-- Nameplate distance: the game's setting, shown as it is, changed only when moved (in combat after the fight).
+local distance
+for _, f in ipairs(FRAMES) do
+  local r = rawget(f, "range")
+  if rawget(f, "template") == "MinimalSliderWithSteppersTemplate" and r and r[1] == 20 and r[2] == 100 then distance = f; break end
+end
+print("distance slider shows", rawget(distance, "value"), "setting", CVARS.nameplateMaxDistance)
+distance:SetValue(60); print("moved to 60: setting", CVARS.nameplateMaxDistance)
+INCOMBAT = true; distance:SetValue(70); distance:SetValue(80); print("in combat to 80: setting still", CVARS.nameplateMaxDistance)
+INCOMBAT = false; fire("PLAYER_REGEN_ENABLED"); print("after the fight: setting", CVARS.nameplateMaxDistance)
+
 -- The options window: resizable, its size remembered.
 local grip
 for _, f in ipairs(FRAMES) do if rawget(f, "parent") == _G.ProcableOptions and rawget(f, "scripts").OnMouseDown then grip = f end end

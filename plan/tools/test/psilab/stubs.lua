@@ -60,6 +60,7 @@ function GetRealmID() return 1 end
 function UnitFactionGroup() return "Alliance" end
 function GetLocale() return "enUS" end
 function UnitName() return "Tester" end
+function UnitFullName() return "Tester", "Testlast" end
 function UnitClass() return "Paladin", "PALADIN" end
 function UnitLevel() return 34 end
 INCOMBAT = false

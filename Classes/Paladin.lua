@@ -257,6 +257,8 @@ function M:Build()
   self.holder:SetAlpha(P.InCombat() and 1 or 0)
 
   local ids = self:SealIDs()
+  for key, set in pairs(ids) do P:Track("seal", key, set) end
+  P:Track("alerts", "divineShield", P.IdSet(DIVINE_SHIELD))
   local default = self:DefaultSeal(ids)
   local defaultID = next(ids[default] or {}) or SEALS[default]
   self.defaultIcon = P.SpellIcon(defaultID) or 134400

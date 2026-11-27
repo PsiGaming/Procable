@@ -146,7 +146,8 @@ function UnitGetTotalAbsorbs() return ABSORB end
 function GetShapeshiftForm() return FORM end
 RESTING = false
 function IsResting() return RESTING end
-CVARS = { nameplateShowEnemies = "0" }
+CVARS = { nameplateShowEnemies = "0", nameplateMaxDistance = "45" }
+function GetCVar(name) return CVARS[name] end
 function GetCVarBool(name) return CVARS[name] == "1" end
 function SetCVar(name, value) CVARS[name] = tostring(value) end
 C_UnitAuras = { GetAuraDataByIndex = function(unit, i) return PLAYERAURAS[i] end }

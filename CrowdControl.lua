@@ -6,8 +6,9 @@
 -- your pet. The game shows an icon while the CC is really there, counts its time down and drops it when it ends,
 -- breaks or never landed; Procable never guesses with timers. All the units' displays sit on top of each other in
 -- the area, so the same spell on several enemies looks like one icon.
--- Each unit's display is a row that keeps the class's priority order, closes up, and grows LEFT from the area's
--- primary spot (its right edge; the author's choice). Known limit: two different CCs on two different enemies at
+-- Each unit's display is a row that closes up and grows LEFT from the area's primary spot (its right edge; the
+-- author's choice); one aura group per unit and category, so the game orders two CCs on one enemy (see AddUnit).
+-- Known limit: two different CCs on two different enemies at
 -- the same time share the primary spot, so one covers the other (rare: usually one CC per target).
 -- The game doesn't tell a display in combat that a nameplate moved to another enemy or that a target changed, so
 -- Procable asks it to refresh (UpdateAllAuras) on those events; a nameplate that goes away, or a target or focus
@@ -130,10 +131,14 @@ local function AddUnit(category, area, unit, spells, filter, size, spacing)
   local left = AnchorUtil and AnchorUtil.FlowDirection and AnchorUtil.FlowDirection.Left or -1
   local down = AnchorUtil and AnchorUtil.FlowDirection and AnchorUtil.FlowDirection.Down or -1
   pcall(container.SetFlowLayoutGrowthDirection, container, left, down)
-  for order, spell in ipairs(spells) do
-    P.Auras.AddIconGroup(container, "procable_" .. category .. "_" .. unit .. "_" .. spell.key, filter, spell.ids,
-      size, spacing, order)
+  -- One group for all the category's spells (not one per spell): the game makes 10 buttons for every group up
+  -- front (Blizzard_CustomAuraContainer.lua, AddAuraGroup; FrameCreationBatchSize = 10), and there are 42 units.
+  -- The game's own sort then decides the order when two of them are on one enemy (rare).
+  local ids = {}
+  for _, spell in ipairs(spells) do
+    for id in pairs(spell.ids) do ids[id] = true end
   end
+  P.Auras.AddIconGroup(container, "procable_" .. category .. "_" .. unit, filter, ids, size, spacing, 1, #spells)
   local entry = { unit = unit, holder = holder, container = container, category = category }
   state.units[#state.units + 1] = entry
   byUnit[unit] = byUnit[unit] or {}

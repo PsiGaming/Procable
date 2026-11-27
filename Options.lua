@@ -405,11 +405,24 @@ pages[#pages + 1] = { title = "General", build = function(L)
         P:SyncOptions()
       end)
     end)
+  -- How far away enemies still get a nameplate (nameplateMaxDistance; Forever's default 45, up to 100 as in Threat
+  -- Plates). It doesn't help with enemies off screen: the game has no nameplate for those at any distance (tested
+  -- 2026-11-27, knowledge/forever-vs-vanilla.md). Changed only when the player moves it; in combat after the fight.
+  L:Slider("Nameplate distance (yards)", 20, 100, 1,
+    function() return tonumber(GetCVar and GetCVar("nameplateMaxDistance")) or 45 end,
+    function(value)
+      P:OutOfCombat("nameplate distance", function()
+        SetCVar("nameplateMaxDistance", tostring(value))
+        P:SyncOptions()
+      end)
+    end)
+  L:Text("Only enemies in view have nameplates; one behind the camera has none at any distance, so its crowd "
+    .. "control can't be followed until you look at it again.", "GameFontDisableSmall")
   -- Debug data (2026-11-27): the companion addon Procable_Debug (same zip) collects data that helps improve
   -- Procable into its own saved file; loaded only while this is on.
   L:Heading("Debug data")
   L:Text("Collects what helps improve Procable (errors, your casts, what the crowd control displays did, what's "
-    .. "really on you and your target out of combat, Procable's cost per fight) into its own file, ProcableDebug.lua "
+    .. "really on you and your target out of combat, Procable's cost per fight) into its own file, Procable_Debug.lua "
     .. "in your SavedVariables, written on /reload or logout. Off: nothing is loaded or collected.",
     "GameFontDisableSmall")
   L:Check("Collect debug data", nil, function() return P:GetGlobal("debug.collect") end, function(on)

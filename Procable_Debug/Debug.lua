@@ -1,6 +1,6 @@
 -- Procable_Debug: Procable's debug companion (same zip, loaded on demand). Procable loads it at login, or when the
 -- player ticks "Collect debug data" (General page), and it collects what helps improve Procable into its own saved
--- file, ProcableDebug.lua (written on /reload or logout), apart from Procable's settings. While the setting is off
+-- file, Procable_Debug.lua (written on /reload or logout), apart from Procable's settings. While the setting is off
 -- nothing is loaded; switched off after loading, nothing more is recorded.
 --
 -- What it keeps (each kind capped at LIMIT entries, oldest dropped):
@@ -9,11 +9,17 @@
 --   error    every "Procable: error in ..." (also the repeats chat doesn't show)
 --   cast     your casts: spell, ID, which tracked list has it, target there or not, nameplates up
 --   unit     the crowd control displays per unit: shown or not and why ("dead", "gone", "nameplate removed",
---            "dead: secret" when the game hides it); only changes are logged (UNIT_HEALTH fires all the time)
+--            "dead: secret" when the game hides it); only real changes ("gone" and "nameplate removed" count as one
+--            state, and a unit that never existed isn't logged going away)
 --   auras    out of combat: your own auras on your target and on you, and which tracked list has each ID, or "not
---            tracked" (finds IDs Procable misses); only when the set changes
---   fight    per fight: length, nameplates added / removed, Procable's (and this addon's) cost from Blizzard's addon
---            profiler
+--            tracked" (finds IDs Procable misses); each ID once per session per unit
+--   build    Procable's displays being (re)built, in milliseconds, when it took 5 ms or more
+--   probe    for a guessed CC countdown: when the enemy your last CC went on loses its nameplate (whether its ID and
+--            death were readable then) and when its nameplate comes back; casts of CC also say whether your
+--            target's nameplate and ID were readable
+--   fight    per fight: length, nameplates added / removed (and whether added plates' IDs were readable), in a group
+--            how many aura and target events came for party members' targets, Procable's (and this addon's) cost
+--            from Blizzard's addon profiler
 -- It never records your character's name; only a profile you copied for one character carries that name (the file
 -- stays on your computer; send it to the author yourself).
 
@@ -102,7 +108,7 @@ local function Snapshot(why)
     changedGlobal = Copy(P.db and P.db.global),
     learned = Copy(P.char and P.char.learned),
     gameSettings = { nameplateShowEnemies = CVar("nameplateShowEnemies"),
-      cooldownViewerEnabled = CVar("cooldownViewerEnabled") },
+      cooldownViewerEnabled = CVar("cooldownViewerEnabled"), nameplateMaxDistance = CVar("nameplateMaxDistance") },
     tracked = Tracked(),
   }
 end
@@ -131,61 +137,147 @@ local function Profiler()
   return out
 end
 
--- Out of combat only (auras are hidden in combat): your own auras on a unit, logged when the set changes.
-local lastAuras = {}
+-- Out of combat only (auras are hidden in combat): your own auras on a unit, each ID logged once per session (with
+-- what else of yours was there at the time), so buffs coming and going don't fill the log.
+local seenAuras = {}
 local function Auras(unit, filter)
   if InCombatLockdown() or not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return end
-  local list = {}
+  local list, new = {}, {}
+  local seen = seenAuras[unit .. filter] or {}
+  seenAuras[unit .. filter] = seen
   for i = 1, 40 do
     local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, filter)
     if not ok or aura == nil then break end
     local id, name = aura.spellId, aura.name
     if not P.IsSecret(id) and not P.IsSecret(name) then
-      list[#list + 1] = tostring(name) .. " " .. tostring(id) .. " -> " .. (InWhich(id) or "not tracked")
+      local text = tostring(name) .. " " .. tostring(id) .. " -> " .. (InWhich(id) or "not tracked")
+      list[#list + 1] = text
+      if not seen[id] then
+        seen[id] = true
+        new[#new + 1] = text
+      end
     end
   end
-  local key = unit .. "|" .. filter .. "|" .. table.concat(list, "; ")
-  if lastAuras[unit .. filter] == key then return end
-  lastAuras[unit .. filter] = key
-  if #list > 0 then Add("auras", { unit = unit, filter = filter, auras = list }) end
+  if #new > 0 then Add("auras", { unit = unit, filter = filter, new = new, all = list }) end
 end
 
--- Unit states from Procable's crowd control: only changes (UNIT_HEALTH fires constantly), and every refresh.
+-- Unit states from Procable's crowd control: only changes (UNIT_HEALTH and refreshes come all the time).
 local lastUnit = {}
+local function UnitState(data)
+  if data.shown then return "shown" end
+  if data.why == "nameplate removed" then return "gone" end
+  return tostring(data.why)
+end
+
 local function Sink(kind, data)
   if kind == "unit" then
-    local state = tostring(data.shown) .. "|" .. tostring(data.why)
-    if not data.refresh and lastUnit[data.unit] == state then return end
+    local state = UnitState(data)
+    local last = lastUnit[data.unit]
     lastUnit[data.unit] = state
+    if state == last or (last == nil and state == "gone") then return end
+    data.refresh = nil
+  elseif kind == "build" then
+    if type(data.ms) ~= "number" or data.ms < 5 then return end
   end
   Add(kind, data)
 end
+
+-- Probes for a guessed countdown once an enemy's nameplate goes (plan/DESIGN.md §13): in combat, can Procable tell
+-- which nameplate your CC went on, is that enemy's ID and death readable when its plate goes and when a plate comes
+-- back, and does the game send aura events for a party member's target? Only whether things are readable is
+-- logged; IDs stay in memory for the comparison and are never saved.
+local function Readable(fn, ...)
+  if type(fn) ~= "function" then return "missing" end
+  local ok, value = pcall(fn, ...)
+  if not ok then return "error" end
+  if P.IsSecret(value) then return "secret" end
+  if value == nil then return "nil" end
+  return "plain"
+end
+
+local function DeadState(unit)
+  local ok, dead = pcall(UnitIsDead, unit)
+  if not ok then return "error" end
+  if P.IsSecret(dead) then return "secret" end
+  return tostring(dead)
+end
+
+local function PlateToken(unit)
+  if not (C_NamePlate and C_NamePlate.GetNamePlateForUnit) then return nil, "missing" end
+  local ok, plate = pcall(C_NamePlate.GetNamePlateForUnit, unit)
+  if not ok then return nil, "error" end
+  if P.IsSecret(plate) then return nil, "secret" end
+  if not plate then return nil, "nil" end
+  local token = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+  if type(token) ~= "string" or P.IsSecret(token) then return nil, "no token" end
+  return token, "plain"
+end
+
+local function PlainGUID(unit)
+  local ok, guid = pcall(UnitGUID, unit)
+  if ok and type(guid) == "string" and not P.IsSecret(guid) then return guid end
+end
+
+local CC_MEMORY = 60  -- seconds a CC cast is followed (longer than any CC lasts)
+local lastCC  -- { at, token, guid, away }: in memory only
+local PARTY_TARGETS = { party1target = true, party2target = true, party3target = true, party4target = true }
+local PARTY = { party1 = true, party2 = true, party3 = true, party4 = true }
+
+local function Count(t, key) t[key] = (t[key] or 0) + 1 end
 
 local fight
 local handlers = {
   UNIT_SPELLCAST_SUCCEEDED = function(unit, _, spellID)
     if unit ~= "player" or P.IsSecret(spellID) then return end
     local okT, target = pcall(UnitExists, "target")
-    Add("cast", { id = spellID, name = P.SpellName(spellID), tracked = InWhich(spellID),
-      target = okT and not P.IsSecret(target) and target or nil, nameplates = NameplateCount() })
+    local tracked = InWhich(spellID)
+    local entry = { id = spellID, name = P.SpellName(spellID), tracked = tracked,
+      target = okT and not P.IsSecret(target) and target or nil, nameplates = NameplateCount() }
+    if tracked and (tracked:find("cc:") or tracked:find("slows:")) then
+      local token, plate = PlateToken("target")
+      lastCC = { at = GetTime(), token = token, guid = PlainGUID("target") }
+      entry.probe = { targetPlate = plate, targetGUID = Readable(UnitGUID, "target") }
+    end
+    Add("cast", entry)
   end,
   PLAYER_REGEN_DISABLED = function()
-    fight = { start = GetTime(), added = 0, removed = 0 }
+    fight = { start = GetTime(), added = 0, removed = 0, plateGUID = {}, partyTargetAura = 0, partyTargetChanged = 0 }
   end,
   PLAYER_REGEN_ENABLED = function()
     if fight then
+      local inGroup = IsInGroup and IsInGroup() or false
       Add("fight", { seconds = GetTime() - fight.start, nameplatesAdded = fight.added,
-        nameplatesRemoved = fight.removed, profiler = Profiler() })
+        nameplatesRemoved = fight.removed, profiler = Profiler(), addedPlateGUID = fight.plateGUID,
+        inGroup = inGroup, partyTargetAuraEvents = inGroup and fight.partyTargetAura or nil,
+        partyTargetChanges = inGroup and fight.partyTargetChanged or nil })
       fight = nil
     end
     Auras("target", "HARMFUL|PLAYER")
     Auras("player", "HELPFUL")
   end,
-  NAME_PLATE_UNIT_ADDED = function() if fight then fight.added = fight.added + 1 end end,
-  NAME_PLATE_UNIT_REMOVED = function() if fight then fight.removed = fight.removed + 1 end end,
+  NAME_PLATE_UNIT_ADDED = function(unit)
+    if not fight then return end
+    fight.added = fight.added + 1
+    Count(fight.plateGUID, Readable(UnitGUID, unit))
+    if lastCC and lastCC.away and lastCC.guid and GetTime() - lastCC.at < CC_MEMORY and PlainGUID(unit) == lastCC.guid then
+      lastCC.away, lastCC.token = nil, unit
+      Add("probe", { what = "CC'd enemy's nameplate back", seconds = GetTime() - lastCC.at })
+    end
+  end,
+  NAME_PLATE_UNIT_REMOVED = function(unit)
+    if fight then fight.removed = fight.removed + 1 end
+    if lastCC and lastCC.token == unit and GetTime() - lastCC.at < CC_MEMORY then
+      lastCC.away, lastCC.token = true, nil
+      Add("probe", { what = "CC'd enemy's nameplate gone", seconds = GetTime() - lastCC.at,
+        guid = Readable(UnitGUID, unit), dead = DeadState(unit), canCompare = lastCC.guid ~= nil })
+    end
+  end,
+  UNIT_TARGET = function(unit) if fight and PARTY[unit] then fight.partyTargetChanged = fight.partyTargetChanged + 1 end end,
   PLAYER_TARGET_CHANGED = function() Auras("target", "HARMFUL|PLAYER") end,
+  -- Every unit's aura events (also to count those for a party member's target, if the game sends any).
   UNIT_AURA = function(unit)
-    if unit == "target" then Auras("target", "HARMFUL|PLAYER") elseif unit == "player" then Auras("player", "HELPFUL") end
+    if unit == "target" then Auras("target", "HARMFUL|PLAYER") elseif unit == "player" then Auras("player", "HELPFUL")
+    elseif fight and PARTY_TARGETS[unit] then fight.partyTargetAura = fight.partyTargetAura + 1 end
   end,
   PLAYER_LOGOUT = function() Snapshot("logout") end,
 }
@@ -198,18 +290,17 @@ local function Start()
   P.debugSink = Sink
   P.DebugClear = function()
     db.log = {}
-    wipe(lastAuras)
+    wipe(seenAuras)
     wipe(lastUnit)
     Snapshot("cleared")
     P:Print("debug data cleared.")
   end
   Snapshot("start")
   for event in pairs(handlers) do
-    if event == "UNIT_AURA" then frame:RegisterUnitEvent(event, "player", "target")
-    elseif event == "UNIT_SPELLCAST_SUCCEEDED" then frame:RegisterUnitEvent(event, "player")
+    if event == "UNIT_SPELLCAST_SUCCEEDED" then frame:RegisterUnitEvent(event, "player")
     else frame:RegisterEvent(event) end
   end
-  P:Print("collecting debug data into ProcableDebug.lua (written on /reload or logout).")
+  P:Print("collecting debug data into Procable_Debug.lua (written on /reload or logout).")
 end
 
 frame:RegisterEvent("ADDON_LOADED")

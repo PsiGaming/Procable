@@ -2,6 +2,14 @@
 
 What was done and released when. Newest first. The current design is in `DESIGN.md`; this file is history.
 
+## 2026-11-27: `0.1-test.05` published (lighter crowd control, cleaner debug data, nameplate distance)
+
+**Released:** `v0.1-test.05` (GitHub pre-release). From the first `0.1-test.04` debug file (RESEARCH.md "In-game results from the debug companion"). Tested with stubbed WoW functions only; **not yet seen in game** at release.
+- Crowd control: one aura group per unit and category instead of one per spell (the game makes 10 buttons per group up front; a Hunter had about 4,200).
+- Debug companion: unit states logged only on real changes (no more 42 empty units at every login); auras each ID once per session; seals and Divine Shield registered (they showed "not tracked"); a `build` entry with the build's time; the nameplate distance setting in the snapshot; the file's real name `Procable_Debug.lua` in the texts; probes for the planned guessed CC countdown and party members' targets (DESIGN.md §13).
+- Options: "Nameplate distance (yards)" slider on the General page (the game's `nameplateMaxDistance`, 20-100), with a note that enemies off screen have no nameplate at any distance (found in game the same day).
+- Same day: PsiLab 0.1.12 (its Procable module keys characters by first and last name); its test stubs here updated.
+
 ## 2026-11-27: `0.1-test.04` published (crowd control, debug companion, Hunter, Curse of the Elements fix, enemy nameplates)
 
 2026-11-27: repository recreated with a clean history; version `0.1-test.04` published, then republished the same day with crowd control, and again with the debug companion and new default places for the CC areas (not yet installed anywhere; same zip name, the author's choice). Tested with stubbed WoW functions only; **not yet seen in game** at release.

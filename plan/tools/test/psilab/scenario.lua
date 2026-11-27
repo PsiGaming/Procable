@@ -33,7 +33,7 @@ RUNTIMERS()
 INCOMBAT = false
 fire("PLAYER_REGEN_ENABLED")
 SlashCmdList.PSILAB("pro")
-local c = lab.modules.Procable.data.characters["Tester - Testrealm"]
+local c = lab.modules.Procable.data.characters["Tester Testlast"]
 local fight = c.fights[1]; print("errors so far:", #lab.db.errors); for _, e in ipairs(lab.db.errors) do print("  ", e) end; for k in pairs(fight) do print("  fight key", k) end
 print("fight: casts", fight.casts, "plates added", fight.plateEvents.added, "combatLog reader exists", tostring(fight.combatLog.exists), "combat log (un)registered", CLEU_TOUCHED or 0)
 print("probe power secret:", tostring(fight.probe.power.secret), "range secret:", tostring(fight.probe.spellInRange.secret), "instances probed:", #fight.probe.playerAurasByInstance)

@@ -45,7 +45,29 @@ print("error:", log.error[1].text)
 local whys = {} for _, u in ipairs(log.unit) do if u.unit == "target" then whys[#whys+1] = u.why .. (u.refresh and "(refresh)" or "") end end
 print("target states:", table.concat(whys, " > "))
 local f = log.fight[1]; print("fight: nameplates added", f.nameplatesAdded, "Procable peak", f.profiler.Procable.PeakTime)
-local a = log.auras[#log.auras]; print("auras on target:", table.concat(a.auras, "; "))
+local a = log.auras[#log.auras]; print("auras on target (new):", table.concat(a.new, "; "))
+fire("UNIT_AURA", "target"); print("same auras again: auras entries", count("auras"), "(unchanged)")
+-- every unit refreshed (as at login): units that never existed log nothing
+local before = count("unit"); P.CrowdControl.UpdateAll(); print("refresh all: new unit entries", count("unit") - before)
+P:BuildClass(); print("builds logged (5 ms or more only):", count("build"))
+-- probes: a CC cast on the target (its plate nameplate7), the plate goes, comes back as nameplate9; in a group
+local GUIDS = { target = "Creature-1", nameplate7 = "Creature-1", nameplate9 = "Creature-1", nameplate2 = "Creature-2" }
+function UnitGUID(unit) return GUIDS[unit] end
+function IsInGroup() return true end
+C_NamePlate.GetNamePlateForUnit = function(unit) if unit == "target" then return { namePlateUnitToken = "nameplate7" } end end
+INCOMBAT = true; fire("PLAYER_REGEN_DISABLED")
+fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 5782)
+fire("UNIT_AURA", "party1target"); fire("UNIT_AURA", "party2target"); fire("UNIT_TARGET", "party1")
+fire("NAME_PLATE_UNIT_REMOVED", "nameplate7")
+fire("NAME_PLATE_UNIT_ADDED", "nameplate2"); fire("NAME_PLATE_UNIT_ADDED", "nameplate9")
+INCOMBAT = false; fire("PLAYER_REGEN_ENABLED")
+local castEntry = log.cast[#log.cast]
+print("CC cast probe:", castEntry.probe and castEntry.probe.targetPlate, castEntry.probe and castEntry.probe.targetGUID)
+for _, e in ipairs(ProcableDebugDB.log.probe or {}) do print("probe:", e.what, "guid", tostring(e.guid), "dead", tostring(e.dead), "compare", tostring(e.canCompare)) end
+local lf = log.fight[#log.fight]
+print("fight: in group", lf.inGroup, "party target aura events", lf.partyTargetAuraEvents, "party target changes", lf.partyTargetChanges, "added plate IDs plain", lf.addedPlateGUID.plain)
+local saved = 0 for _, kind in pairs(ProcableDebugDB.log) do for _, e in ipairs(kind) do for _, v in pairs(e) do if v == "Creature-1" then saved = saved + 1 end end end end
+print("IDs saved in the log:", saved)
 P.DebugClear(); print("after clear: entries", count("cast") + count("error"), "info", ProcableDebugDB.info.why)
 P:SetGlobal("debug.collect", false); fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 5782)
 print("setting off again: casts logged", count("cast"))

@@ -165,8 +165,10 @@ function P:BuildClass()
   local module = self:ClassModule()
   if not module or not module.Build then return end
   self:OutOfCombat("build class", function()
+    local start = debugprofilestop and debugprofilestop()
     module:Build()
     if P.CrowdControl then P.CrowdControl.Build() end
+    if start then P:Debug("build", { ms = debugprofilestop() - start }) end
   end)
 end
 
