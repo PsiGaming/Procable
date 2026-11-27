@@ -111,6 +111,8 @@ local names = { [20154] = "Seal of Righteousness", [21084] = "Seal of Righteousn
   [853] = "Hammer of Justice", [5588] = "Hammer of Justice", [20066] = "Repentance", [2878] = "Turn Undead",
   [5782] = "Fear", [6213] = "Fear", [6358] = "Seduction", [18223] = "Curse of Exhaustion", [710] = "Banish",
   [8122] = "Psychic Scream", [605] = "Mind Control", [10911] = "Mind Control", [15407] = "Mind Flay",
+  [15286] = "Vampiric Embrace", [15257] = "Shadow Weaving", [15258] = "Shadow Weaving", [15487] = "Silence",
+  [15473] = "Shadowform", [14752] = "Divine Spirit", [27681] = "Prayer of Spirit",
   [339] = "Entangling Roots", [1062] = "Entangling Roots", [2637] = "Hibernate",
   [1499] = "Freezing Trap", [3355] = "Freezing Trap", [14308] = "Freezing Trap", [13809] = "Frost Trap", [13810] = "Frost Trap", [2974] = "Wing Clip" }
 -- Forever: first and last name (UnitName returns both too); no real realm name while loading

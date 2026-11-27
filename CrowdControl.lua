@@ -56,6 +56,7 @@ local LISTS = {
       { key = "mindControl", nameIDs = { 605, 10911, 10912 }, onCaster = true },
       { key = "chastise", nameIDs = { 1277331, 1277332, 1277333, 1277334, 1277335 } },
       { key = "confoundingFlash", nameIDs = { 1277455 } },
+      { key = "silence", nameIDs = { 15487 } },  -- Shadow talent, 5 s (Method's Forever Shadow talents page)
     },
     slows = {
       { key = "mindFlay", nameIDs = { 15407, 17311, 17312, 17313, 17314, 18807 } },

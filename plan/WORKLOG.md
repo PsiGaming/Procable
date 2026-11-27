@@ -2,6 +2,12 @@
 
 What was done and released when. Newest first. The current design is in `DESIGN.md`; this file is history.
 
+## 2026-11-27: `0.1-test.06` published (Priest checked against Forever's guides)
+
+**Released:** `v0.1-test.06` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release.
+- Priest, from Method's Forever Shadow and Holy guides and the game client's tables (DESIGN.md §9): target row adds Vampiric Embrace and Shadow Weaving (its stacks, only with the talent); reminders add Shadowform and Divine Spirit (Prayer of Spirit counts); crowd control adds Silence. Shadow Word: Death isn't tracked (no aura on Forever); Season of Discovery leftovers in the client's data aren't either.
+- Target rows: a spell can require a known spell ID (`knownID`, for passive talents the spellbook doesn't list).
+
 ## 2026-11-27: `0.1-test.05` published (lighter crowd control, cleaner debug data, nameplate distance)
 
 **Released:** `v0.1-test.05` (GitHub pre-release). From the first `0.1-test.04` debug file (RESEARCH.md "In-game results from the debug companion"). Tested with stubbed WoW functions only; **not yet seen in game** at release.

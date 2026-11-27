@@ -21,6 +21,9 @@ end
 --   unit = "player"   it's a buff on you, shown in the target area's order (e.g. Life Tap's, if it has one)
 --   listIDs = true    its written IDs count even when yours only: for auras that aren't spells in your spellbook
 --                     (a Paladin's Judgement debuffs) and whose names no other class uses
+--   knownID = id      only while you know that spell (a passive talent whose debuff isn't in your spellbook:
+--                     Shadow Weaving). Passive talents aren't in the spellbook, but the game says they're known
+--                     (PsiLab 2026-11-27: Vengeance, IsSpellKnownOrInSpellBook true, IsSpellInSpellBook false)
 local function Resolve(classFile, spells)
   local out = {}
   for key, spell in pairs(spells) do
@@ -29,7 +32,7 @@ local function Resolve(classFile, spells)
       local name = P.Spells.Name(spell.nameIDs, anyone)
       -- Yours only: IDs from your spellbook and your own casts. Anyone's: also the written ranks of that name.
       local ids = P.Spells.IDs(name, (anyone or spell.listIDs) and spell.nameIDs or nil)
-      if name and next(ids) then
+      if name and next(ids) and (not spell.knownID or P.Spells.KnowsID(spell.knownID)) then
         out[key] = { name = name, ids = ids, anyone = anyone, unit = spell.unit or "target" }
       end
     end

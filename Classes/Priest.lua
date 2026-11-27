@@ -1,11 +1,15 @@
 -- Procable: Priest.
 --
--- TARGET AREA (P.Target): a row of your Shadow Word: Pain, Devouring Plague and Holy Fire (its burn) that keeps its
--- order and closes up. Yours only, unless a spell's "anyone's" setting is on.
+-- TARGET AREA (P.Target): a row of your Shadow Word: Pain, Devouring Plague, Vampiric Embrace, Shadow Weaving (its
+-- stacks) and Holy Fire (its burn) that keeps its order and closes up. Yours only, unless a spell's "anyone's"
+-- setting is on.
 -- RETICLE (P.Reticle, 2026-11-26): left arc Inner Fire's charges (the author's count: 20, unconfirmed for Forever; a
 -- setting), drained by the game itself (Blizzard's stack bar); right arc Power Word: Shield's remaining absorb,
 -- yours or another Priest's.
--- REMINDERS (P.Reminders): Power Word: Fortitude missing (Prayer of Fortitude counts), Inner Fire missing.
+-- REMINDERS (P.Reminders): Power Word: Fortitude missing (Prayer of Fortitude counts), Inner Fire missing,
+-- Shadowform missing (Shadow), Divine Spirit missing (Prayer of Spirit counts), each only if you know the spell.
+-- CROWD CONTROL (CrowdControl.lua): Psychic Scream, Shackle Undead, Mind Control, Chastise, Confounding Flash,
+-- Silence; slows: Mind Flay.
 -- Name IDs: Shadow Word: Pain 589, Devouring Plague 2944, Holy Fire 14914, Inner Fire 588, Power Word: Shield 17/
 -- 592/600/3747/6065/6066/10898/10899/10900/10901, Power Word: Fortitude 1243, Prayer of Fortitude 21562 are original
 -- Vanilla's, not yet confirmed for Forever (MageProcs' notes say Forever keeps Classic's rank IDs for Mage spells,
@@ -13,13 +17,22 @@
 
 local _, P = ...
 
+-- Which spells and their order (2026-11-27): Method's Forever Shadow Priest guide (rotation and talents pages,
+-- updated 2026-11-26: keep Shadow Word: Pain and Devouring Plague up, Vampiric Embrace when its healing matters;
+-- Shadow Weaving now only boosts your own damage) and Holy Fire for Holy / Discipline (Method's Holy guide names no
+-- damage spells). IDs and effects from the game client's tables (wago.tools, product wowf): every one puts its
+-- debuff on the target (Apply Aura, enemy target). Shadow Word: Death on Forever is damage only (no aura): nothing to
+-- show. Shadow Weaving's debuff (15258, stacking, 15 s) comes from a passive talent (15257) and isn't a spell in your
+-- spellbook, so its written ID counts (listIDs); the stack count shows on the icon.
 local SPELLS = {
   shadowWordPain = { nameIDs = { 589 } },
   devouringPlague = { nameIDs = { 2944 } },
+  vampiricEmbrace = { nameIDs = { 15286 } },
+  shadowWeaving = { nameIDs = { 15258 }, listIDs = true, knownID = 15257 },  -- 15257: the talent
   holyFire = { nameIDs = { 14914 } },
 }
-local LAYOUT = { row = { "shadowWordPain", "devouringPlague", "holyFire" } }
-local ORDER = { "shadowWordPain", "devouringPlague", "holyFire" }
+local ORDER = { "shadowWordPain", "devouringPlague", "vampiricEmbrace", "shadowWeaving", "holyFire" }
+local LAYOUT = { row = ORDER }
 
 local INNER_FIRE = { 588 }
 -- Every rank: another Priest's shield on you may be a rank you don't have.
@@ -28,6 +41,10 @@ local REMINDERS = {
   -- warn: the rebuff warning's default, seconds before the buff ends.
   { key = "fortitude", nameIDs = { 1243 }, alsoNameIDs = { 21562 }, warn = 180 },
   { key = "innerFire", nameIDs = INNER_FIRE, warn = 90 },
+  -- Shadow (talent; Method: Shadowform halves your Shadow spells' cost): no end, so no rebuff warning.
+  { key = "shadowform", nameIDs = { 15473 }, warn = 0 },
+  -- Discipline talent, 60 minutes on Forever (Method: on everyone with a mana bar); Prayer of Spirit counts.
+  { key = "divineSpirit", nameIDs = { 14752 }, alsoNameIDs = { 27681 }, warn = 180 },
 }
 local GOLD = { 1, 0.82, 0.25 }
 local SHIELD_BLUE = { 0.6, 0.85, 1 }
@@ -83,6 +100,8 @@ function M:OptionsPage(L)
   P.Reminders.Options(L, "PRIEST", REMINDERS, {
     fortitude = (P.SpellName(1243) or "Power Word: Fortitude") .. " missing",
     innerFire = (P.SpellName(588) or "Inner Fire") .. " missing",
+    shadowform = (P.SpellName(15473) or "Shadowform") .. " missing",
+    divineSpirit = (P.SpellName(14752) or "Divine Spirit") .. " missing",
   })
 end
 

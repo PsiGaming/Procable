@@ -67,6 +67,13 @@ function S.Knows(name)
   return name ~= nil and Spellbook()[name] ~= nil
 end
 
+-- Whether you know this spell ID, also a passive talent (not in the spellbook).
+function S.KnowsID(spellID)
+  if not (C_SpellBook and C_SpellBook.IsSpellKnownOrInSpellBook) then return false end
+  local ok, known = pcall(C_SpellBook.IsSpellKnownOrInSpellBook, spellID)
+  return ok and known == true
+end
+
 local function Learned()
   P.char.learned.spells = P.char.learned.spells or {}
   return P.char.learned.spells

@@ -2,7 +2,7 @@
 ## Title: Procable
 ## Notes: Your class's buffs, debuffs, procs and alerts, set up for every class out of the box. Test build.
 ## Author: Psipherious
-## Version: 0.1-test.05
+## Version: 0.1-test.06
 ## SavedVariables: ProcableDB
 ## IconTexture: Interface\Icons\Spell_Holy_SealOfMight
 ## X-License: MIT
