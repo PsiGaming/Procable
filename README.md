@@ -1,0 +1,37 @@
+# Procable
+
+Your class's buffs, debuffs, procs and alerts in World of Warcraft: Forever, set up for every class out of the box: log in on any character and it already works. Everything can still be moved, resized and switched on or off.
+
+**Test build.** Paladin, Warlock, Druid and Priest have their first ready-made setups; more classes and features follow.
+
+## What it shows (0.1-test.00)
+
+- **Paladin:** your seal. Out of combat nothing shows. In combat with no seal up, your spec's seal shows at full brightness (Retribution: Seal of Command, else Righteousness; Protection: Seal of Fury; Holy: a setting, Wisdom by default). With a seal up it vanishes, and comes back with a yellow countdown in its last seconds (4 by default). Optional sounds when the seal is about to run out and when it's missing. Judging doesn't end the seal (it lasts its full 30 seconds on Forever unless you cast another seal). On the target: the Judgements your judged seals leave, in a row that closes up (the Crusader's first). Divine Shield and Divine Protection big in the alerts area while they're up.
+- **Warlock:** on the target, in this order: Curse of the Elements (from any Warlock), then your Immolate, Corruption and Bane of Agony. Right arc: your Voidwalker's Sacrifice shield. Reminder: Demon Armor missing.
+- **Druid:** on the target, in this order: Faerie Fire (anyone's), then a row that closes up: Demoralizing Roar (or a Warrior's Demoralizing Shout: they don't stack, so they share a square; anyone's), Lacerate, Rip, Rake, Moonfire and Insect Swarm; Frenzied Regeneration while it's up. Reminders: Mark of the Wild missing (Gift of the Wild counts), Thorns missing while in Bear Form.
+- **Hunter** (basic): on the target, in this order: Hunter's Mark (from any Hunter), Concussive Shot, Serpent Sting, Viper Sting.
+- **Priest:** on the target: your Shadow Word: Pain, Devouring Plague and Holy Fire. Left arc: Inner Fire's charges; right arc: Power Word: Shield (yours or another Priest's). Reminders: Power Word: Fortitude missing (Prayer of Fortitude counts), Inner Fire missing.
+
+Rows on the target keep their order and close up when a spell isn't up (off: every spell keeps its own fixed slot). Arcs ("reticles") sit beside your character and drain as the buff runs down; their size and distance are in the options.
+
+Debuffs on the target are yours only, unless a spell's "From others" setting is on (Curse of the Elements has it on by default). Only spells your character knows are shown. Missing-buff reminders work in combat too (the game itself hides them while the buff is up), warn you a set time before the buff runs out (a countdown; per reminder, e.g. Thorns 1.5 minutes, Demon Armor 3 minutes), and are hidden in rest areas (cities, inns) unless you switch that off. The clock swipe over icons is off by default (General page); the seconds left always show.
+
+## Layout
+
+Everything sits around one centre anchor (dead centre of the screen by default): the **Target** area top right of your character, the **Situational** area bottom left, the **Alerts** area off to the side. `/pro unlock` shows them as boxes you can drag (with a grid to snap to); the options have sliders and number boxes for exact positions and "reset position" for every area. The layout can't be changed in combat.
+
+Profiles: every character starts on **Universal** (the same layout for every class). For a different layout on one character, copy Universal for it in the options and change the copy.
+
+## Commands
+
+- `/pro` or `/procable` (also `/pro settings`, `/pro options`): the options window, also under Options > AddOns > Procable, and on the minimap button
+- `/pro unlock`, `/pro lock`: move the anchor and the areas
+- `/pro reset`: positions back to the defaults
+
+## How it works on Forever
+
+In combat Forever hides aura data from addons. Procable shows auras through Blizzard's own aura display, which the game fills in itself (also in combat), and times things from your own casts, which stay visible. It reacts to game events and never polls.
+
+## License
+
+MIT, see `LICENSE`.

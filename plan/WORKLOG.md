@@ -1,0 +1,50 @@
+# Procable: work log
+
+What was done and released when. Newest first. The current design is in `DESIGN.md`; this file is history.
+
+## 2026-11-27: `0.1-test.04` published (Hunter, Curse of the Elements fix, enemy nameplates)
+
+2026-11-27: repository recreated with a clean history; version `0.1-test.04` published. Tested with stubbed WoW functions only; **not yet seen in game** at release.
+- Hunter (basic support): Hunter's Mark (any Hunter's), Concussive Shot, Serpent Sting, Viper Sting on the target.
+- Curse of the Elements: Forever's own IDs (440892, 1311676, 1311677, 1311680); Vanilla's IDs don't exist on Forever, so it was never tracked.
+- Options: "Show enemy nameplates" (the game's own setting; in combat the change waits for the fight's end), and the open pages follow game settings changed elsewhere.
+- Plan: sources for class setups and crowd control / slows per class from the game client's tables (`RESEARCH.md` §0, `plan/tools/wago/cc.py`).
+
+## 2026-11-27: `0.1-test.03` published (no special places on the target, layout fixes)
+
+**Released:** `v0.1-test.03` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release.
+- Target: every class's spells are one closing-up row (fixed places left gaps). Druid: Faerie Fire, Demoralizing Roar / Shout, Lacerate, Rip, Rake, Moonfire, Insect Swarm; Warlock: Curse of the Elements first; Paladin: the Judgements, Crusader's first. The special-spot code and `P.GroupByName` removed.
+- Faerie Fire (Feral) removed (not on Forever).
+- Reminders start in the situational area's first slot (Warlock and Priest had an empty one); the Druid's still follow Frenzied Regeneration (the author's choice). Reminder labels no longer run into the line above; one hint for the rebuff warning.
+- Options: Reticles moved to the Layout page; "Track debuff" / "From others (?)" column headers instead of a label per line.
+- Spellbook IDs filed under the ID's own name (defensive; the spellbook data showed no mismatch, so not the cause of the Lacerate icon seen when Rip was applied: still open, see `BRIEF.md`).
+- PsiLab 0.1.10 file and Procable's saved file analysed (`RESEARCH.md` "To confirm in game", `knowledge/forever-vs-vanilla.md`).
+
+## 2026-11-27: `0.1-test.02` published (options and reminder look)
+
+**Released:** `v0.1-test.02` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release.
+- Missing-buff icons: no red border or background (it showed through when faded).
+- Options: one line per slider (label left, slider right); position sliders move up to ±200 per push and spring back to the middle on release; the window is resizable and remembers its size.
+- Situational area defaults: −100 / −50, scale 1.4 (the author's choice).
+- Same day: PsiLab 0.1.10 (its Procable module no longer touches the combat log, which the game blocked after every fight); its test stubs here updated.
+
+## 2026-11-27: `0.1-test.01` published (fixes from the first in-game test)
+
+**Released:** `v0.1-test.01` (GitHub pre-release). Tested with stubbed WoW functions only (`plan/tools/test/`, new `fixes.lua`); **not yet seen in game** at release.
+- Findings from `0.1-test.00`, fixed: Judgement no longer ends the seal (Forever fact, `knowledge/forever-vs-vanilla.md`); clock swipe on icons off by default (setting); checkboxes and headings sized and styled like Leatrix Plus; "From others (?)" on each spell's line; target containers refreshed on target change (Lacerate stacks of the previous enemy); reminders shown in combat (missing icon, the game hides it while the buff is up); "Hide in rest areas" (on by default).
+- Found comparing with Pally Seal Cooldowns (updated to 0.1.27): Seal of Command's damage effect (20424) restarted the seal timer; fixed.
+- Follow-up: the seal's "missing" icon is a game display (a seal clicked off or dispelled in combat shows at once; sounds can't follow, as in Pally Seal Cooldowns); rebuff warnings per reminder (Thorns 90 s, Demon Armor 180 s); "Demon Armor missing" label.
+- Same day before the fixes: the repo was deleted and recreated with one clean commit (real character names had been committed in test stubs).
+- Reference addons updated: Pally Seal Cooldowns 0.1.27, ForeverAuras 1.4.15.
+
+## 2026-11-26: project start, `0.1-test.00` published
+
+**Released:** `v0.1-test.00` (GitHub pre-release, [PsiGaming/Procable](https://github.com/PsiGaming/Procable), repo created public the same day, MIT). Zip `Procable-0.1-test.00-forever.zip` via `git archive --prefix=Procable/`. Tested with stubbed WoW functions only (`plan/tools/test/`); **not yet seen in game** at release.
+Same day: **PsiLab 0.1.9** (new "Procable" module and the new Leatrix-style settings window, the design preview the author asked for).
+
+How the day went (decisions are in `DESIGN.md`):
+- The author tried TellMeWhen and ForeverAuras on Forever and found both far too much setup for every alt; decided to build their own. Name chosen from suggestions: **Procable** (Awareness considered: too common a word; Telltale rejected). Short command `/pro`.
+- Research: how ForeverAuras (Cooldown Manager hooks, "Set Up CDM"), TellMeWhen, Pally Seal Cooldowns, MageProcs, MiniAuras, Leatrix Plus, Dominos, RangeDisplay, Korcraft's Paltard and Huntard handle Forever's hidden combat data; Blizzard's Forever UI source for the aura container, its formatters, colour curves, flow layout and the Cooldown Manager (`RESEARCH.md`). New reference addons downloaded: TellMeWhen 12.1.5, MageProcs 1.14.0, Leatrix Plus 1.60.38, RangeDisplay 6.3.7, Dominos 12.1.0, SoulSort 1.6.2, Soul Shards Forever 1.17.1; ForeverAuras updated to 1.4.13. Korcraft's Paltard cloned; Huntard updated to 1.1.0 (Freezing Trap countdown).
+- The author's TellMeWhen file (`data/savedvariables/TellMeWhen-forever-2026-11-26.lua`) analysed for default positions, orders and Forever spell IDs; their Pally Seal Cooldowns settings (`data/savedvariables/PallySealCooldowns-2026-11-26.lua`) for the seal's threshold, sounds and position.
+- Built, in this order: core, data with profiles, layout with anchor/areas/grid, options window, minimap, sounds, Blizzard aura display helpers, Paladin seal and Divine Shield, Warlock and Druid target rows; then spells-by-name (dropping the Warrior's Lacerate), the shared target area with priority spots and "anyone's", missing-buff reminders, the Priest; then rows in a set order (one Blizzard group per spell), the Paladin's Judgement spot, Faerie Fire, Demoralizing Roar/Shout sharing a square, our own arc textures and reticles (Inner Fire, Power Word: Shield, Sacrifice). Life Tap dropped (no buff on Forever). All in `0.1-test.00` because nobody had installed it before it was published.
+- Bugs found by the stubbed tests before release: a Warrior's Lacerate IDs kept by a name-match shortcut (fixed: own spells take IDs only from the spellbook and own casts); unnamed IDs each getting a display of their own (fixed: dropped); `GetAddOnInfo` return values read wrongly (fixed).

@@ -1,0 +1,307 @@
+-- Procable: Blizzard's aura display ("aura container", Blizzard_AuraContainer/Blizzard_CustomAuraContainer.lua).
+-- In combat Forever hides aura data from addons; only Blizzard's own container can still show auras then. Procable
+-- creates containers, says which auras each slot or row may show (filter string plus spell IDs), and gives the game
+-- its own icon, swipe and text to fill in. Procable never reads the auras in combat: the game does the drawing.
+--
+-- Rules from Blizzard's code: spell ID matching is only allowed for buffs on friendly units and debuffs on enemies;
+-- containers can't be changed in combat, so everything here runs out of combat (P:OutOfCombat).
+--
+-- Kinds of display:
+--   countdown slot  shows nothing until the aura's last N seconds, then its icon with the seconds left below it,
+--                   coloured (the game's own number formatter prints nothing outside that window). The seal.
+--   icon slot       the aura's icon with the game's swipe, seconds left and stacks, while the aura is up.
+--   icon row        a row of icon slots for several spells; it closes up when one ends (Blizzard lays it out).
+--   missing icon    our own icon that shows only while the aura is NOT up (reminders), also in combat.
+
+local _, P = ...
+
+local A = {}
+P.Auras = A
+
+local FONT = STANDARD_TEXT_FONT
+
+---------------------------------------------------------------------------
+-- Spell IDs by name
+---------------------------------------------------------------------------
+
+function P.SpellName(spellID)
+  if not (C_Spell and C_Spell.GetSpellName) then return nil end
+  local ok, name = pcall(C_Spell.GetSpellName, spellID)
+  if ok and type(name) == "string" and not P.IsSecret(name) then return name end
+end
+
+function P.SpellIcon(spellID)
+  if not (C_Spell and C_Spell.GetSpellTexture) then return nil end
+  local ok, icon = pcall(C_Spell.GetSpellTexture, spellID)
+  if ok and not P.IsSecret(icon) then return icon end
+end
+
+function P.IdSet(ids)
+  local set = {}
+  for _, id in ipairs(ids) do set[id] = true end
+  return set
+end
+
+---------------------------------------------------------------------------
+-- The game's formatters (they decide what shows; Procable never compares the hidden time)
+---------------------------------------------------------------------------
+
+local function RuleFormatter(breakpoints)
+  if not (C_StringUtil and C_StringUtil.CreateNumericRuleFormatter) then return nil end
+  local ok, formatter = pcall(C_StringUtil.CreateNumericRuleFormatter)
+  if not ok or not formatter then return nil end
+  if not pcall(formatter.SetBreakpoints, formatter, breakpoints) then return nil end
+  return formatter
+end
+
+local function RoundUp()
+  return Enum and Enum.NumericRuleFormatRounding and Enum.NumericRuleFormatRounding.Up or 1
+end
+
+-- Seconds left, rounded up; nothing above `limit` (nil: no limit).
+local formatterCache = {}
+function A.SecondsFormatter(limit)
+  local key = "s" .. tostring(limit)
+  if formatterCache[key] == nil then
+    local points = { { threshold = 0, format = "" }, { threshold = 0.05, step = 1, rounding = RoundUp(), format = "%.0f" } }
+    if limit then points[#points + 1] = { threshold = limit, format = "" } end
+    formatterCache[key] = RuleFormatter(points) or false
+  end
+  return formatterCache[key] or nil
+end
+
+-- The icon (as inline texture markup) with the time left below it, only below `window` seconds: seconds under a
+-- minute, whole minutes (rounded up: "3m") above, with the game dividing by 60 itself (a "components" rule,
+-- NumericRuleFormatterSharedDocumentation.lua).
+function A.CountdownFormatter(icon, size, window)
+  local key = "c" .. tostring(icon) .. ":" .. size .. ":" .. window
+  if formatterCache[key] == nil then
+    local markup = "|T" .. tostring(icon) .. ":" .. size .. ":" .. size .. "|t\n"
+    local points = {
+      { threshold = 0, format = "" },
+      { threshold = 0.05, step = 1, rounding = RoundUp(), format = markup .. "%.0f" },
+    }
+    if window > 60 then
+      points[#points + 1] = { threshold = 60, format = markup .. "%.0fm",
+        components = { { div = 60, step = 1, rounding = RoundUp() } } }
+    end
+    points[#points + 1] = { threshold = window, format = "" }
+    formatterCache[key] = RuleFormatter(points) or false
+  end
+  return formatterCache[key] or nil
+end
+
+-- A colour curve with one colour everywhere (Step curve), for the game to colour its text with.
+local curveCache = {}
+function A.SolidColor(r, g, b)
+  local key = r .. ":" .. g .. ":" .. b
+  if curveCache[key] == nil then
+    curveCache[key] = false
+    if C_CurveUtil and C_CurveUtil.CreateColorCurve and CreateColor then
+      local ok, curve = pcall(C_CurveUtil.CreateColorCurve)
+      if ok and curve then
+        if Enum and Enum.LuaCurveType then pcall(curve.SetType, curve, Enum.LuaCurveType.Step) end
+        if pcall(curve.AddPoint, curve, 0, CreateColor(r, g, b, 1)) then curveCache[key] = curve end
+      end
+    end
+  end
+  return curveCache[key] or nil
+end
+
+local function RemainingProperty()
+  return Enum and Enum.DurationTextBindingProperty and Enum.DurationTextBindingProperty.RemainingDuration or 0
+end
+
+---------------------------------------------------------------------------
+-- Containers
+---------------------------------------------------------------------------
+
+-- A container for `unit`, filling `parent` (rows are laid out inside it). Returns nil if the client has none.
+function A.NewContainer(unit, parent)
+  local ok, container = pcall(CreateFrame, "AuraContainer", nil, parent, "CustomAuraContainerTemplate")
+  if not ok or not container or not container.AddAuraSlot then
+    P:Print("Blizzard's aura display isn't available on this client; auras can't be shown.")
+    return nil
+  end
+  container:SetAllPoints(parent)
+  pcall(container.SetUnit, container, unit)
+  pcall(container.SetEnabled, container, true)
+  return container
+end
+
+-- Hides the template's own icon (Procable draws its own, or none).
+local function HideDefaultIcon(button)
+  if type(button.GetIcon) == "function" then
+    local ok, icon = pcall(button.GetIcon, button)
+    if ok and icon and icon.Hide then pcall(icon.Hide, icon) end
+  end
+end
+
+-- Icon, swipe, seconds and stacks: the game fills them (StyleIcon is called once per button the game creates).
+-- The swipe (the dark clock sweep) only when the "swipe" setting is on (off by default); without it no cooldown
+-- frame is made at all. Modules put P:Get("swipe") in their signatures so a change rebuilds the displays.
+local function StyleIcon(button, size)
+  pcall(button.EnableMouse, button, false)
+  if size then pcall(button.SetSize, button, size, size) end
+  HideDefaultIcon(button)
+  local icon = button:CreateTexture(nil, "ARTWORK")
+  icon:SetAllPoints()
+  icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  pcall(button.SetIcon, button, icon)
+  if P:Get("swipe") then
+    local cooldown = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
+    cooldown:SetAllPoints()
+    pcall(cooldown.SetDrawEdge, cooldown, false)
+    pcall(cooldown.SetHideCountdownNumbers, cooldown, true)
+    pcall(button.SetDurationCooldown, button, cooldown)
+  end
+  local text = button:CreateFontString(nil, "OVERLAY")
+  text:SetFont(FONT, math.max(10, (size or 40) * 0.42), "OUTLINE")
+  text:SetPoint("CENTER", 0, 0)
+  local formatter = A.SecondsFormatter(60)
+  if formatter then pcall(button.SetDurationText, button, text, { textFormatter = formatter }) end
+  local count = button:CreateFontString(nil, "OVERLAY")
+  count:SetFont(FONT, math.max(9, (size or 40) * 0.3), "OUTLINE")
+  count:SetPoint("BOTTOMRIGHT", -2, 2)
+  pcall(button.SetApplicationCount, button, count)
+end
+
+-- An icon slot: one aura (the preferred one if several match) in `holder`'s place.
+function A.AddIconSlot(container, key, filter, idSet, holder, size)
+  local ok, button = pcall(container.AddAuraSlot, container, key, filter, {
+    initializeFrame = function(b)
+      P:Call("icon slot " .. key, StyleIcon, b, size)
+      pcall(b.ClearAllPoints, b)
+      pcall(b.SetAllPoints, b, holder)
+    end,
+    candidateFilters = { includeSpellIDs = idSet },
+  })
+  if not ok then
+    P:Print("the game refused the display for " .. key .. ": " .. tostring(button))
+    return nil
+  end
+  return button
+end
+
+-- A countdown slot: nothing until the last `window` seconds, then `icon` with the seconds left in r, g, b.
+function A.AddCountdownSlot(container, key, filter, idSet, holder, size, window, icon, r, g, b)
+  local ok, button = pcall(container.AddAuraSlot, container, key, filter, {
+    initializeFrame = function(btn)
+      P:Call("countdown slot " .. key, function()
+        pcall(btn.EnableMouse, btn, false)
+        HideDefaultIcon(btn)
+        pcall(btn.ClearAllPoints, btn)
+        pcall(btn.SetAllPoints, btn, holder)
+        local text = btn:CreateFontString(nil, "OVERLAY")
+        text:SetFont(FONT, math.max(12, size * 0.5), "OUTLINE")
+        text:SetPoint("TOP", btn, "TOP", 0, 0)
+        text:SetJustifyH("CENTER")
+        local options = { textFormatter = A.CountdownFormatter(icon, size, window) }
+        local curve = A.SolidColor(r, g, b)
+        if curve then options.textColor = { curve = curve, property = RemainingProperty() } end
+        if options.textFormatter then pcall(btn.SetDurationText, btn, text, options) end
+      end)
+    end,
+    candidateFilters = { includeSpellIDs = idSet },
+  })
+  if not ok then
+    P:Print("the game refused the display for " .. key .. ": " .. tostring(button))
+    return nil
+  end
+  return button
+end
+
+-- A stack bar: a status bar the game fills with the aura's stack count (Blizzard's "application bar": it sets the
+-- bar from minApplications to maxApplications and its value to the stacks, also in combat). makeBar(button)
+-- creates the StatusBar (as a descendant of the game's button, anywhere on screen) and returns it. Used for Inner
+-- Fire's charges as reticle bars.
+function A.AddStackBarSlot(container, key, filter, idSet, holder, maxStacks, makeBar)
+  local ok, button = pcall(container.AddAuraSlot, container, key, filter, {
+    initializeFrame = function(b)
+      P:Call("stack bar " .. key, function()
+        pcall(b.EnableMouse, b, false)
+        HideDefaultIcon(b)
+        pcall(b.ClearAllPoints, b)
+        pcall(b.SetAllPoints, b, holder)
+        local bar = makeBar(b)
+        pcall(b.SetApplicationBar, b, bar, { minApplications = 0, maxApplications = maxStacks })
+      end)
+    end,
+    candidateFilters = { includeSpellIDs = idSet },
+  })
+  if not ok then
+    P:Print("the game refused the display for " .. key .. ": " .. tostring(button))
+    return nil
+  end
+  return button
+end
+
+-- One spell's place in a closing-up row: a group of its own in the row's container. Blizzard lays the groups out
+-- in `order` (layoutIndex), and a group with no aura takes no space at all (Blizzard_SharedXMLBase/AnchorUtil.lua,
+-- FlowLayoutMixin:Apply: the gap before a group is only added when it has frames). So the row keeps a set order
+-- and still closes up, all in Blizzard's own layout, also in combat.
+function A.AddIconGroup(container, key, filter, idSet, size, spacing, order, maxCount)
+  local ok, err = pcall(container.AddAuraGroup, container, key, filter, {
+    maxFrameCount = maxCount or 1,
+    initializeFrame = function(b) P:Call("icon group " .. key, StyleIcon, b, size) end,
+    candidateFilters = { includeSpellIDs = idSet },
+    layout = { elementWidth = size, elementHeight = size, elementSpacing = spacing, groupSpacing = spacing,
+      layoutIndex = order },
+  })
+  if not ok then P:Print("the game refused the row for " .. key .. ": " .. tostring(err)) end
+  return ok
+end
+
+-- A missing icon: what draw(clip) creates inside a clipping frame shows only while no aura matching `filter` and
+-- `idSet` is on `unit`. Nothing reads the aura; Blizzard's layout does it, also in combat:
+--   * an invisible aura group (its buttons draw nothing) in a container pinned to `holder` by its top left corner
+--     only, so Blizzard sizes the container from the group: next to nothing with the aura absent, `size` + 1 + 2 x
+--     `margin` wide with it present;
+--   * a clip from the container's right edge to `holder`'s right edge (plus `margin` around, for borders). Absent:
+--     the clip spans the holder and its content shows. Present: the container's right edge reaches the holder's,
+--     the clip has no width and its content is hidden.
+-- Idea from ForeverAuras' "Aura(s) Missing" (SecretAuraSingle.lua: GPLv2, so the idea only, no code taken).
+-- Frames anchored to a container with an aura group must opt out of untrusted layout scripts
+-- (DisableUntrustedLayoutScriptsTemplate, Blizzard_SharedXMLBase/ForbiddenAspectTemplates.xml), so the clip uses
+-- that template, and draw() creates its content in the clip (never re-parented into it). Returns container, clip.
+function A.AddMissingIcon(unit, holder, key, filter, idSet, size, margin, draw)
+  local ok, container = pcall(CreateFrame, "AuraContainer", nil, holder, "CustomAuraContainerTemplate")
+  if not ok or not container or not container.AddAuraGroup then
+    P:Print("Blizzard's aura display isn't available on this client; auras can't be shown.")
+    return nil
+  end
+  container:SetPoint("TOPLEFT", holder, "TOPLEFT")
+  pcall(container.SetUnit, container, unit)
+  local width = size + 1 + 2 * margin
+  local added, err = pcall(container.AddAuraGroup, container, key, filter, {
+    maxFrameCount = 1,
+    candidateFilters = { includeSpellIDs = idSet },
+    layout = { elementWidth = width, elementHeight = size },
+    initializeFrame = function(b)
+      pcall(b.EnableMouse, b, false)
+      pcall(b.SetSize, b, width, size)
+      HideDefaultIcon(b)
+    end,
+  })
+  if not added then
+    pcall(container.Hide, container)
+    P:Print("the game refused the display for " .. key .. ": " .. tostring(err))
+    return nil
+  end
+  pcall(container.SetEnabled, container, true)
+  local clip = CreateFrame("Frame", nil, holder, "DisableUntrustedLayoutScriptsTemplate")
+  clip:SetClipsChildren(true)
+  clip:EnableMouse(false)
+  clip:SetPoint("TOPLEFT", container, "TOPRIGHT", -1 - margin, margin)
+  clip:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", margin, -margin)
+  clip:SetFrameLevel(holder:GetFrameLevel() + 1)
+  draw(clip)
+  return container, clip
+end
+
+-- Switches a container's slots and rows off (before rebuilding with new settings).
+function A.Clear(container)
+  if not container then return end
+  pcall(container.SetEnabled, container, false)
+  pcall(container.Hide, container)
+end

@@ -1,0 +1,144 @@
+NS = {}
+OUT = {}
+local function out(s) OUT[#OUT+1] = tostring(s) end
+print = function(...) local t = {} for i=1,select("#",...) do t[#t+1]=tostring(select(i,...)) end out(table.concat(t," ")) end
+local Obj = {}
+FRAMES = {}
+local function new(kind, name)
+  local o = setmetatable({ kind = kind, _name = name, scripts = {}, hooks = {}, shown = true, events = {}, alpha = 1, calls = {} }, Obj)
+  FRAMES[#FRAMES+1] = o
+  return o
+end
+NEWOBJ = new
+local CHILD = { Text = true, Slider = true }
+Obj.__index = function(t, k)
+  if CHILD[k] then local f = new("child"); rawset(t, k, f); return f end
+  return function(self, ...) return Obj.method(self, k, ...) end
+end
+function Obj.method(self, k, ...)
+  local a = {...}
+  local calls = rawget(self, "calls"); calls[k] = (calls[k] or 0) + 1
+  if k == "CreateFontString" or k == "CreateTexture" or k == "CreateMaskTexture" then return new(k) end
+  if k == "SetScript" then self.scripts[a[1]] = a[2]; return end
+  if k == "HookScript" then self.hooks[a[1]] = self.hooks[a[1]] or {}; table.insert(self.hooks[a[1]], a[2]); return end
+  if k == "Show" then self.shown = true; Obj.fire(self, "OnShow"); return end
+  if k == "Hide" then self.shown = false; return end
+  if k == "SetShown" then if a[1] then Obj.method(self, "Show") else self.shown = false end; return end
+  if k == "IsShown" or k == "IsVisible" then return self.shown end
+  if k == "SetAlpha" then self.alpha = a[1]; return end
+  if k == "GetAlpha" then return self.alpha end
+  if k == "SetChecked" then self.checked = a[1]; return end
+  if k == "GetChecked" then return self.checked end
+  if k == "SetText" then self.text = a[1]; return end
+  if k == "GetText" then return self.text end
+  if k == "SetTexture" then self.texture = a[1]; return end
+  if k == "GetStringHeight" then return 12 end
+  if k == "GetFrameLevel" then return rawget(self, "level") or 1 end
+  if k == "SetFrameLevel" then rawset(self, "level", a[1]); return end
+  if k == "GetSize" then return 1920, 1080 end
+  if k == "GetEffectiveScale" then return 1 end
+  if k == "GetCenter" then return rawget(self, "cx") or 960, rawget(self, "cy") or 540 end
+  if k == "SetPoint" then rawset(self, "point", a); return end
+  if k == "RegisterEvent" or k == "RegisterUnitEvent" then self.events[a[1]] = true; REGISTERED = REGISTERED or {}; if not rawget(self, "reg") then rawset(self, "reg", true); REGISTERED[#REGISTERED+1] = self end; return end
+  -- slider template
+  if k == "Init" then rawset(self, "value", a[1]); rawset(self, "range", { a[2], a[3] }); return end
+  if k == "RegisterCallback" then rawset(self, "cb", a[2]); return end
+  if k == "SetValue" then rawset(self, "value", a[1]); rawset(self, "lastValue", a[1]); local cb = rawget(self, "cb"); if cb then cb(nil, a[1]) end; return end
+  if k == "SetupMenu" then rawset(self, "menu", a[1]); return end
+  -- aura container
+  if k == "AddAuraSlot" or k == "AddAuraGroup" then
+    SLOTS = SLOTS or {}
+    local b = new("AuraButton")
+    SLOTS[#SLOTS+1] = { container = self, method = k, key = a[1], filter = a[2], options = a[3], button = b }
+    if a[3] and a[3].initializeFrame then a[3].initializeFrame(b) end
+    return b
+  end
+  if k == "SetDurationText" then rawset(self, "durationText", a[2]); return end
+  if k == "SetMinMaxValues" then rawset(self, "minmax", { a[1], a[2] }); return end
+  if k == "SetApplicationBar" then rawset(self, "appBar", a[1]); rawset(self, "appBarOptions", a[2]); return end
+  if k == "SetUnit" then rawset(self, "unit", a[1]); return end
+  return nil
+end
+function Obj.fire(self, script, ...)
+  if self.scripts[script] then self.scripts[script](self, ...) end
+  for _, h in ipairs(self.hooks[script] or {}) do h(self, ...) end
+end
+FIRE = Obj.fire
+function CreateFrame(kind, name, parent, template)
+  local f = new(kind, name); rawset(f, "template", template); rawset(f, "parent", parent)
+  if kind == "AuraContainer" then CONTAINERS = (CONTAINERS or 0) + 1 end
+  if name then _G[name] = f end
+  return f
+end
+UIParent = CreateFrame("Frame", "UIParent")
+Minimap = CreateFrame("Frame", "Minimap")
+GameTooltip = CreateFrame("Frame", "GameTooltip")
+UISpecialFrames = {}
+STANDARD_TEXT_FONT = "font"
+NOW = 1000
+function GetTime() return NOW end
+TIMERS = {}
+C_Timer = {
+  After = function(s, fn) TIMERS[#TIMERS+1] = { at = NOW + s, fn = fn } end,
+  NewTimer = function(s, fn) local t = { at = NOW + s, fn = fn }; t.Cancel = function() t.cancelled = true end; TIMERS[#TIMERS+1] = t; return t end,
+}
+function ADVANCE(to) NOW = to; local due = {}; for i = #TIMERS, 1, -1 do local t = TIMERS[i]; if t.at <= NOW then table.remove(TIMERS, i); if not t.cancelled then due[#due+1] = t end end end; table.sort(due, function(a,b) return a.at < b.at end); for _, t in ipairs(due) do t.fn() end end
+function UnitName() return "Tester" end
+function GetRealmName() return "Testrealm" end
+function UnitClass() return CLASS, CLASS end
+INCOMBAT = false
+function InCombatLockdown() return INCOMBAT end
+function strtrim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
+function wipe(t) for k in pairs(t) do t[k] = nil end return t end
+function issecretvalue(v) return false end
+function ReloadUI() end
+function GetCursorPosition() return 0, 0 end
+SOUNDS = {}
+function PlaySound(id) SOUNDS[#SOUNDS+1] = "kit:" .. tostring(id) end
+function PlaySoundFile(f) SOUNDS[#SOUNDS+1] = "file:" .. tostring(f) end
+SOUNDKIT = { READY_CHECK = 8960, RAID_WARNING = 8959, ALARM_CLOCK_WARNING_3 = 12889, LEVELUPSOUND = 888 }
+function CreateColor(r, g, b, a) return { r = r, g = g, b = b, a = a } end
+C_StringUtil = { CreateNumericRuleFormatter = function() local f = {}; f.SetBreakpoints = function(self, p) self.points = p end; return f end }
+C_CurveUtil = { CreateColorCurve = function() local c = { pts = {} }; c.SetType = function() end; c.AddPoint = function(self, x, col) self.pts[#self.pts+1] = col end; return c end }
+Enum = { NumericRuleFormatRounding = { Up = 1 }, LuaCurveType = { Step = 1 }, DurationTextBindingProperty = { RemainingDuration = 0 }, SpellBookSpellBank = { Player = 0 } }
+MinimalSliderWithSteppersMixin = { Event = { OnValueChanged = "OnValueChanged" } }
+local names = { [20154] = "Seal of Righteousness", [21084] = "Seal of Righteousness", [20375] = "Seal of Command", [20424] = "Seal of Command", [21082] = "Seal of the Crusader", [20164] = "Seal of Justice", [20165] = "Seal of Light", [20166] = "Seal of Wisdom", [1311649] = "Seal of Fury", [20271] = "Judgement", [642] = "Divine Shield", [659] = "Divine Shield", [1020] = "Divine Shield", [13874] = "Divine Protection",
+  [5422] = "Lacerate", [24118] = "Lacerate", [414644] = "Lacerate", [1079] = "Rip", [9492] = "Rip", [22842] = "Frenzied Regeneration",
+  [440892] = "Curse of the Elements", [1311676] = "Curse of the Elements", [348] = "Immolate", [25309] = "Immolate", [172] = "Corruption", [980] = "Curse of Agony", [18265] = "Siphon Life",
+  [99] = "Demoralizing Roar", [9898] = "Demoralizing Roar", [1160] = "Demoralizing Shout", [11556] = "Demoralizing Shout", [1822] = "Rake", [1823] = "Rake", [8921] = "Moonfire", [5570] = "Insect Swarm", [1126] = "Mark of the Wild", [21849] = "Gift of the Wild", [467] = "Thorns",
+  [1243] = "Power Word: Fortitude", [21562] = "Prayer of Fortitude", [588] = "Inner Fire", [706] = "Demon Armor", [687] = "Demon Skin", [589] = "Shadow Word: Pain", [17] = "Power Word: Shield", [10901] = "Power Word: Shield", [7812] = "Sacrifice", [19443] = "Sacrifice", [1454] = "Life Tap", [770] = "Faerie Fire", [9907] = "Faerie Fire", [21183] = "Judgement of the Crusader", [20303] = "Judgement of the Crusader", [20185] = "Judgement of Light", [20186] = "Judgement of Wisdom", [20184] = "Judgement of Justice", [2944] = "Devouring Plague", [14914] = "Holy Fire",
+  [1130] = "Hunter's Mark", [14325] = "Hunter's Mark", [5116] = "Concussive Shot", [1978] = "Serpent Sting", [13549] = "Serpent Sting", [3034] = "Viper Sting", [1293241] = "Summon Hawk", [1312637] = "Summon Hawk" }
+C_Spell = { GetSpellName = function(id) return names[id] end, GetSpellTexture = function(id) return 100000 + id end }
+KNOWN = { [20154] = true, [20375] = true, [21084] = true }
+BOOKS = {
+  PALADIN = { 21084, 20375 },
+  WARLOCK = { 348, 25309, 172, 980, 440892, 687, 1454 },
+  DRUID = { 99, 5422, 1079, 1822, 8921, 1126, 467, 22842, 770 },
+  PRIEST = { 1243, 21562, 588, 589, 14914, 17 },
+  HUNTER = { 1130, 5116, 13549, 1293241 },
+}
+C_SpellBook = {
+  GetNumSpellBookSkillLines = function() return 1 end,
+  GetSpellBookSkillLineInfo = function() return { name = "Class", itemIndexOffset = 0, numSpellBookItems = #(BOOKS[CLASS] or {}) } end,
+  GetSpellBookItemInfo = function(i) local id = BOOKS[CLASS][i]; return { spellID = id, name = names[id] } end,
+  IsSpellKnownOrInSpellBook = function(id) return KNOWN[id] == true end,
+}
+C_ClassTalents = { GetActiveConfigID = function() return 1 end }
+C_Traits = { GetConfigInfo = function() return { treeIDs = { 5 } } end,
+  GetGroupDisplayInfoByTreeID = function() return { { groupID = 1, orderIndex = 0 }, { groupID = 2, orderIndex = 1 }, { groupID = 3, orderIndex = 2 } } end,
+  GetGroupCurrencyInfo = function() return { { traitNodeGroupID = 3, currencyInfos = { { spent = 31 } } } } end }
+PLAYERAURAS = {}
+FORM = 0
+ABSORB = 0
+function UnitGetTotalAbsorbs() return ABSORB end
+function GetShapeshiftForm() return FORM end
+RESTING = false
+function IsResting() return RESTING end
+CVARS = { nameplateShowEnemies = "0" }
+function GetCVarBool(name) return CVARS[name] == "1" end
+function SetCVar(name, value) CVARS[name] = tostring(value) end
+C_UnitAuras = { GetAuraDataByIndex = function(unit, i) return PLAYERAURAS[i] end }
+C_AddOns = { GetAddOnMetadata = function() return "0.1-test.00" end, GetAddOnInfo = function(n) return n, n, "", true, "DEMAND_LOADED" end }
+Settings = { RegisterCanvasLayoutCategory = function(f, n) return { name = n } end, RegisterAddOnCategory = function() end,
+  RegisterCanvasLayoutSubcategory = function(p, f, n) SUBCATS = SUBCATS or {}; SUBCATS[#SUBCATS+1] = n end }
+SlashCmdList = {}

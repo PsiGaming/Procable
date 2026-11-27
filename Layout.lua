@@ -1,0 +1,218 @@
+-- Procable: the layout. One centre anchor, starting at dead centre and locked; every area is an offset from it
+-- (decided 2026-11-26). Unlocked (/pro unlock or the options), the anchor and the areas show a coloured box and can
+-- be dragged; with the grid on they snap to it. Positions can also be typed in or set with sliders in the options,
+-- and every area has "reset position". Nothing moves in combat: unlocking waits, and a fight locks the layout.
+--
+-- Offsets are stored in screen units (UIParent's coordinates) from the anchor's centre to the area's centre. WoW
+-- measures a frame's anchor offsets in its own scale, so they are divided by the area's scale when applied.
+
+local _, P = ...
+
+local AREA_KEYS = { "target", "situational", "alerts" }
+P.AREA_KEYS = AREA_KEYS
+P.AREA_LABELS = { target = "Target", situational = "Situational", alerts = "Alerts" }
+local MOVER_COLOR = { 1, 0.72, 0.2 }  -- Procable's accent
+local ANCHOR_SIZE = 28
+
+P.areas = {}
+
+---------------------------------------------------------------------------
+-- Anchor and areas
+---------------------------------------------------------------------------
+
+function P:AreaSize(key)
+  local size = self:Get("iconSize")
+  local spacing = self:Get("rowSpacing")
+  if key == "target" then return size * 4 + spacing * 3, size end
+  if key == "alerts" then return size * 1.5, size * 1.5 end
+  return size * 3 + spacing * 2, size
+end
+
+function P:ApplyLayout()
+  local a = self:Get("anchor")
+  self.anchor:ClearAllPoints()
+  self.anchor:SetPoint("CENTER", UIParent, "CENTER", a.x, a.y)
+  for _, key in ipairs(AREA_KEYS) do
+    local area = self.areas[key]
+    local scale = self:Get("areas." .. key .. ".scale")
+    area:SetScale(scale)
+    area:SetAlpha(self:Get("areas." .. key .. ".alpha"))
+    area:SetSize(self:AreaSize(key))
+    area:ClearAllPoints()
+    area:SetPoint("CENTER", self.anchor, "CENTER", self:Get("areas." .. key .. ".x") / scale,
+      self:Get("areas." .. key .. ".y") / scale)
+  end
+end
+
+local function Snap(value)
+  if not P:GetGlobal("grid.snap") then return math.floor(value + 0.5) end
+  local size = P:GetGlobal("grid.size")
+  return math.floor(value / size + 0.5) * size
+end
+
+-- A frame's centre in UIParent's coordinates.
+local function ScreenCenter(frame)
+  local x, y = frame:GetCenter()
+  local ratio = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+  return x * ratio, y * ratio
+end
+
+local function NewMover(frame, label, onDragged)
+  local mover = CreateFrame("Frame", nil, frame)
+  mover:SetAllPoints()
+  mover:SetFrameStrata("DIALOG")
+  local bg = mover:CreateTexture(nil, "BACKGROUND")
+  bg:SetAllPoints()
+  bg:SetColorTexture(MOVER_COLOR[1], MOVER_COLOR[2], MOVER_COLOR[3], 0.25)
+  local text = mover:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  text:SetPoint("CENTER")
+  text:SetText(label)
+  mover:EnableMouse(true)
+  mover:RegisterForDrag("LeftButton")
+  mover:SetScript("OnDragStart", function()
+    if P.InCombat() then return end
+    frame:StartMoving()
+  end)
+  mover:SetScript("OnDragStop", function()
+    frame:StopMovingOrSizing()
+    onDragged()
+  end)
+  mover:Hide()
+  return mover
+end
+
+function P:BuildLayout()
+  if self.anchor then return end
+  local anchor = CreateFrame("Frame", "ProcableAnchor", UIParent)
+  anchor:SetSize(ANCHOR_SIZE, ANCHOR_SIZE)
+  anchor:SetMovable(true)
+  anchor:SetClampedToScreen(true)
+  self.anchor = anchor
+  anchor.mover = NewMover(anchor, "+", function()
+    local x, y = ScreenCenter(anchor)
+    local cx, cy = ScreenCenter(UIParent)
+    P:Set("anchor.x", Snap(x - cx))
+    P:Set("anchor.y", Snap(y - cy))
+    P:ApplyLayout()
+    if P.SyncOptions then P:SyncOptions() end
+  end)
+  for _, key in ipairs(AREA_KEYS) do
+    local area = CreateFrame("Frame", "ProcableArea_" .. key, UIParent)
+    area:SetMovable(true)
+    area:SetClampedToScreen(true)
+    area.key = key
+    area.mover = NewMover(area, P.AREA_LABELS[key], function()
+      local x, y = ScreenCenter(area)
+      local ax, ay = ScreenCenter(anchor)
+      P:Set("areas." .. key .. ".x", Snap(x - ax))
+      P:Set("areas." .. key .. ".y", Snap(y - ay))
+      P:ApplyLayout()
+      if P.SyncOptions then P:SyncOptions() end
+    end)
+    self.areas[key] = area
+  end
+  self:ApplyLayout()
+  if not self:GetGlobal("locked") then self:SetUnlocked(true) end
+end
+
+function P:SetAreaPosition(key, x, y)
+  if x then self:Set("areas." .. key .. ".x", x) end
+  if y then self:Set("areas." .. key .. ".y", y) end
+  self:OutOfCombat("layout", function() P:ApplyLayout() end)
+end
+
+function P:ResetAreaPosition(key)
+  self:Reset("areas." .. key .. ".x")
+  self:Reset("areas." .. key .. ".y")
+  self:OutOfCombat("layout", function() P:ApplyLayout() end)
+end
+
+function P:ResetAnchor()
+  self:Reset("anchor")
+  self:OutOfCombat("layout", function() P:ApplyLayout() end)
+end
+
+function P:ResetPositions()
+  self:Reset("anchor")
+  for _, key in ipairs(AREA_KEYS) do self:ResetAreaPosition(key) end
+  self:Print("positions reset to the defaults.")
+end
+
+---------------------------------------------------------------------------
+-- Unlocking and the grid
+---------------------------------------------------------------------------
+
+local grid
+
+local function BuildGrid()
+  if not grid then
+    grid = CreateFrame("Frame", nil, UIParent)
+    grid:SetAllPoints()
+    grid:SetFrameStrata("BACKGROUND")
+    grid.lines = {}
+  end
+  for _, line in ipairs(grid.lines) do line:Hide() end
+  local size = P:GetGlobal("grid.size")
+  local w, h = UIParent:GetSize()
+  local used = 0
+  local function Line(vertical, offset, center)
+    used = used + 1
+    local line = grid.lines[used]
+    if not line then
+      line = grid:CreateTexture(nil, "BACKGROUND")
+      grid.lines[used] = line
+    end
+    line:ClearAllPoints()
+    if center then line:SetColorTexture(1, 0.72, 0.2, 0.6) else line:SetColorTexture(1, 1, 1, 0.12) end
+    if vertical then
+      line:SetPoint("TOP", grid, "TOP", offset, 0)
+      line:SetPoint("BOTTOM", grid, "BOTTOM", offset, 0)
+      line:SetWidth(1)
+    else
+      line:SetPoint("LEFT", grid, "LEFT", 0, offset)
+      line:SetPoint("RIGHT", grid, "RIGHT", 0, offset)
+      line:SetHeight(1)
+    end
+    line:Show()
+  end
+  Line(true, 0, true)
+  Line(false, 0, true)
+  for i = 1, math.floor((w / 2) / size) do
+    Line(true, i * size)
+    Line(true, -i * size)
+  end
+  for i = 1, math.floor((h / 2) / size) do
+    Line(false, i * size)
+    Line(false, -i * size)
+  end
+end
+
+function P:RefreshGrid()
+  local show = self.unlocked and self:GetGlobal("grid.show")
+  if show then
+    BuildGrid()
+    grid:Show()
+  elseif grid then
+    grid:Hide()
+  end
+end
+
+function P:SetUnlocked(on)
+  if on and P.InCombat() then
+    self:Print("can't unlock in combat.")
+    return
+  end
+  self.unlocked = on and true or false
+  self:SetGlobal("locked", not self.unlocked)
+  self.anchor.mover:SetShown(self.unlocked)
+  for _, key in ipairs(AREA_KEYS) do self.areas[key].mover:SetShown(self.unlocked) end
+  self:RefreshGrid()
+  if self.SyncOptions then self:SyncOptions() end
+end
+
+P:On("PLAYER_REGEN_DISABLED", function()
+  if P.unlocked then
+    P:SetUnlocked(false)
+    P:Print("layout locked for the fight.")
+  end
+end)

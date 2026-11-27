@@ -1,0 +1,25 @@
+## Interface: 16001
+## Title: Procable
+## Notes: Your class's buffs, debuffs, procs and alerts, set up for every class out of the box. Test build.
+## Author: Psipherious
+## Version: 0.1-test.04
+## SavedVariables: ProcableDB
+## IconTexture: Interface\Icons\Spell_Holy_SealOfMight
+## X-License: MIT
+
+Core.lua
+Data.lua
+Sounds.lua
+Layout.lua
+Auras.lua
+Spells.lua
+Target.lua
+Reminders.lua
+Reticle.lua
+Classes\Paladin.lua
+Classes\Warlock.lua
+Classes\Druid.lua
+Classes\Priest.lua
+Classes\Hunter.lua
+Options.lua
+Minimap.lua
