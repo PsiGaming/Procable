@@ -1,0 +1,110 @@
+-- The Situational row (Reminders.lua, 2026-11-28): starts at the area's right edge and grows left in priority
+-- order, closing up like the Target row. The stubs don't lay frames out, so this scenario resolves the anchors
+-- itself, with the widths the game would give: a "missing" container is 1 wide while its buff is missing and
+-- size + 1 + 2 x margin while it's up; a row icon's container (Divine Shield) 1 / size + gap + 1; a countdown text
+-- 0 when empty and size + gap while counting. Then it prints which icons show and where (their right edges, 0 = the
+-- area's right edge): they should sit at 0, -44, -88, ... in priority order, whatever is missing in between.
+local P = NS
+local function fire(event, ...) for _, f in ipairs(REGISTERED) do if rawget(f, "events")[event] then FIRE(f, "OnEvent", event, ...) end end end
+fire("ADDON_LOADED", "Procable"); fire("PLAYER_LOGIN"); fire("PLAYER_ENTERING_WORLD")
+local area = P.areas.situational
+local size, spacing = P:Get("iconSize"), P:Get("rowSpacing")
+local M = P:ClassModule()
+
+local up = {}        -- which buffs are up: "seal", "divineShield", or a reminder key
+local counting = {}  -- which reminders' countdowns are counting (their buff is up, in its warning window)
+local widthOf = {}   -- frame -> function giving its width
+local function Points(f) return rawget(f, "points") or {} end
+local X
+local function Width(f)
+  if widthOf[f] then return widthOf[f]() end
+  return rawget(f, "w") or 0
+end
+local function Right(f)
+  local p = Points(f)
+  local a = p.TOPRIGHT or p.BOTTOMRIGHT or p.RIGHT
+  if a then return X(a[2], a[3]) + (a[4] or 0) end
+  return X(p.TOPLEFT[2], p.TOPLEFT[3]) + (p.TOPLEFT[4] or 0) + Width(f)
+end
+local function Left(f)
+  local p = Points(f)
+  if p.TOPLEFT then return X(p.TOPLEFT[2], p.TOPLEFT[3]) + (p.TOPLEFT[4] or 0) end
+  return Right(f) - Width(f)
+end
+X = function(region, point)
+  if region == area then return point:find("LEFT") and -Width(area) or 0 end
+  return point:find("LEFT") and Left(region) or Right(region)
+end
+
+-- What shows, right to left.
+local icons = {}
+local function Show()
+  wipe(icons)
+  if M.holder and rawget(M.holder, "alpha") > 0 and M.sealContainer then
+    icons[#icons + 1] = { "seal", Right(M.holder) }
+  end
+  if M.shieldContainer and up.divineShield then
+    icons[#icons + 1] = { "divineShield", Right(M.shieldContainer) }
+  end
+  if M.selfContainer and up.frenzied then
+    icons[#icons + 1] = { "frenzied", Right(M.selfContainer) }
+  end
+  for _, s in ipairs(P.Reminders.DebugSlots()) do
+    local key = s.reminder.key
+    if rawget(s.frame, "alpha") > 0 then
+      local text
+      for _, k in ipairs(s.warnKeys) do
+        local parts = P.Auras.countdownParts[k]
+        if parts and counting[key] == k then text = parts.text end
+      end
+      if text then icons[#icons + 1] = { key .. " (countdown)", Right(text) }
+      elseif not up[key] then icons[#icons + 1] = { key, Right(s.frame) } end
+    end
+  end
+  table.sort(icons, function(a, b) return a[2] > b[2] end)
+  local out = {}
+  for _, i in ipairs(icons) do out[#out + 1] = i[1] .. "@" .. i[2] end
+  return table.concat(out, "  ")
+end
+
+-- Widths the game would give.
+local function Setup()
+  for _, s in ipairs(P.Reminders.DebugSlots()) do
+    local key, margin = s.reminder.key, spacing / 2
+    if s.container then widthOf[s.container] = function() return up[key] and size + 1 + 2 * margin or 1 end end
+    for _, k in ipairs(s.warnKeys) do
+      local parts = P.Auras.countdownParts[k]
+      if parts then widthOf[parts.text] = function() return counting[key] == k and size + spacing or 0 end end
+    end
+  end
+  if M.shieldContainer then widthOf[M.shieldContainer] = function() return up.divineShield and size + spacing + 1 or 1 end end
+  if M.selfContainer then widthOf[M.selfContainer] = function() return up.frenzied and size + spacing + 1 or 1 end end
+end
+Setup()
+
+local order = {}
+for _, s in ipairs(P.Reminders.DebugSlots()) do order[#order + 1] = s.reminder.key end
+print(CLASS, "row order after the class's own items:", table.concat(order, ", "))
+print("slot = " .. (size + spacing) .. "; out of combat, nothing up:", Show())
+for _, key in ipairs(order) do up[key] = true end
+print("out of combat, every buff up:", Show())
+INCOMBAT = true; fire("PLAYER_REGEN_DISABLED")
+print("in combat, every buff up:", Show())
+if CLASS == "PALADIN" then
+  up.divineShield = true; print("Divine Shield up:", Show())
+  up.blessing = nil; print("  and the blessing gone:", Show())
+  up.divineShield = nil; print("Divine Shield over (the blessing slides right):", Show())
+  up.aura = nil; print("no aura either:", Show())
+  up.blessing = true; counting.blessing = "procable_reminder_blessing_warn"
+  print("blessing back, in its warning window (countdown in its place):", Show())
+  up.aura = true; print("aura back (nothing after the countdown):", Show())
+  counting.blessing = nil
+end
+if CLASS == "PRIEST" then
+  up.fortitude = nil; print("no Fortitude:", Show())
+  up.innerFire = nil; print("no Fortitude, no Inner Fire:", Show())
+  up.fortitude = true; print("Fortitude back (Inner Fire slides right):", Show())
+end
+INCOMBAT = false; fire("PLAYER_REGEN_ENABLED"); ADVANCE(NOW + 20)
+for key in pairs(up) do up[key] = nil end
+print("fight over, nothing up:", Show())

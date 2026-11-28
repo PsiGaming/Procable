@@ -76,6 +76,14 @@ local function IconMarkup(icon, size)
   return "|T" .. tostring(icon) .. ":" .. size .. ":" .. size .. ":0:0:64:64:5:59:5:59|t"
 end
 
+-- Empty room in a text, `width` stated (Media/Blank.tga is fully transparent): a countdown in the Situational row
+-- carries the gap to its neighbour inside its own text, so the gap goes when the text is empty (Reminders.lua).
+local BLANK = "Interface\\AddOns\\Procable\\Media\\Blank"
+local function SpacerMarkup(width)
+  if not width or width <= 0 then return "" end
+  return "|T" .. BLANK .. ":1:" .. width .. "|t"
+end
+
 -- An icon in a text doesn't render at its stated size: the game scales it with the font (2026-11-28: the seal's
 -- countdown icon came out about 1.5 times the size of the "missing" icon beside it; ForeverAuras found the same in
 -- game and measures, SecretAuraSingle.lua's FitMarkup: the idea only, no code taken). So once per font size,
@@ -115,11 +123,14 @@ end
 -- seconds: seconds under a minute, whole minutes (rounded up: "3m") above, with the game dividing by 60 itself (a
 -- "components" rule, NumericRuleFormatterSharedDocumentation.lua).
 -- `from` (optional): nothing below it either (the last seconds belong to a pulsing countdown, see Reminders.lua).
-function A.CountdownFormatter(icon, markupSize, window, from)
+-- `spacer` (optional): stated width of empty room left of the icon and of the number (both lines, so they stay
+-- centred on each other).
+function A.CountdownFormatter(icon, markupSize, window, from, spacer)
   from = from or 0
-  local key = "c" .. tostring(icon) .. ":" .. markupSize .. ":" .. window .. ":" .. from
+  local key = "c" .. tostring(icon) .. ":" .. markupSize .. ":" .. window .. ":" .. from .. ":" .. tostring(spacer)
   if formatterCache[key] == nil then
-    local markup = IconMarkup(icon, markupSize) .. "\n"
+    local pad = SpacerMarkup(spacer)
+    local markup = pad .. IconMarkup(icon, markupSize) .. "\n" .. pad
     local seconds = { step = 1, rounding = RoundUp(), format = markup .. "%.0f" }
     local minutes = { format = markup .. "%.0fm", components = { { div = 60, step = 1, rounding = RoundUp() } } }
     local start = from > 0 and from or 0.05
@@ -190,29 +201,36 @@ end
 -- Icon, swipe, seconds and stacks: the game fills them (StyleIcon is called once per button the game creates).
 -- The swipe (the dark clock sweep) only when the "swipe" setting is on (off by default); without it no cooldown
 -- frame is made at all. Modules put P:Get("swipe") in their signatures so a change rebuilds the displays.
-local function StyleIcon(button, size)
+-- `width` (optional): a button wider than its icon (the Situational row: the gap to the next icon is part of the
+-- button); the icon sits in its right `size` x `size`.
+local function StyleIcon(button, size, width)
   pcall(button.EnableMouse, button, false)
-  if size then pcall(button.SetSize, button, size, size) end
+  if size then pcall(button.SetSize, button, width or size, size) end
   HideDefaultIcon(button)
   local icon = button:CreateTexture(nil, "ARTWORK")
-  icon:SetAllPoints()
+  if width then
+    icon:SetSize(size, size)
+    icon:SetPoint("TOPRIGHT", button, "TOPRIGHT", 0, 0)
+  else
+    icon:SetAllPoints()
+  end
   icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   pcall(button.SetIcon, button, icon)
   if P:Get("swipe") then
     local cooldown = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
-    cooldown:SetAllPoints()
+    cooldown:SetAllPoints(icon)
     pcall(cooldown.SetDrawEdge, cooldown, false)
     pcall(cooldown.SetHideCountdownNumbers, cooldown, true)
     pcall(button.SetDurationCooldown, button, cooldown)
   end
   local text = button:CreateFontString(nil, "OVERLAY")
   text:SetFont(FONT, math.max(10, (size or 40) * 0.42), "OUTLINE")
-  text:SetPoint("CENTER", 0, 0)
+  text:SetPoint("CENTER", icon, "CENTER", 0, 0)
   local formatter = A.SecondsFormatter(60)
   if formatter then pcall(button.SetDurationText, button, text, { textFormatter = formatter }) end
   local count = button:CreateFontString(nil, "OVERLAY")
   count:SetFont(FONT, math.max(9, (size or 40) * 0.3), "OUTLINE")
-  count:SetPoint("BOTTOMRIGHT", -2, 2)
+  count:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", -2, 2)
   pcall(button.SetApplicationCount, button, count)
 end
 
@@ -254,10 +272,16 @@ local function Pulse(region)
 end
 A.Pulse = Pulse  -- also for the Paladin's overlapping-aura warning
 
+-- opts.chain = { region, point, spacing } (the Situational row, Reminders.lua): the text hangs by its top right
+-- corner from region's point instead of sitting on the holder, with `spacing` of empty room on its left, so an
+-- empty text is no width at all and a showing one is exactly one slot (icon plus gap). The text is returned too, as
+-- the next link of the row.
 function A.AddCountdownSlot(container, key, filter, idSet, holder, size, window, icon, r, g, b, opts)
   opts = opts or {}
   local fontSize = math.max(12, size * 0.5)
   local markupSize = A.FittedSize(icon, fontSize, size)
+  local spacer = opts.chain and math.floor(opts.chain[3] * markupSize / size + 0.5) or nil
+  local made
   local ok, button = pcall(container.AddAuraSlot, container, key, filter, {
     initializeFrame = function(btn)
       P:Call("countdown slot " .. key, function()
@@ -267,11 +291,16 @@ function A.AddCountdownSlot(container, key, filter, idSet, holder, size, window,
         pcall(btn.SetAllPoints, btn, holder)
         local text = btn:CreateFontString(nil, "OVERLAY")
         text:SetFont(FONT, fontSize, "OUTLINE")
-        text:SetPoint("TOP", btn, "TOP", 0, 0)
+        if opts.chain then
+          text:SetPoint("TOPRIGHT", opts.chain[1], opts.chain[2], 0, 0)
+        else
+          text:SetPoint("TOP", btn, "TOP", 0, 0)
+        end
         text:SetJustifyH("CENTER")
+        made = text
         A.countdownParts[key] = { button = btn, text = text, markupSize = markupSize }
         if opts.pulse then pcall(Pulse, text) end  -- never at the cost of the countdown itself
-        local options = { textFormatter = A.CountdownFormatter(icon, markupSize, window, opts.from) }
+        local options = { textFormatter = A.CountdownFormatter(icon, markupSize, window, opts.from, spacer) }
         local curve = A.SolidColor(r, g, b)
         if curve then options.textColor = { curve = curve, property = RemainingProperty() } end
         if options.textFormatter then pcall(btn.SetDurationText, btn, text, options) end
@@ -283,7 +312,7 @@ function A.AddCountdownSlot(container, key, filter, idSet, holder, size, window,
     P:Print("the game refused the display for " .. key .. ": " .. tostring(button))
     return nil
   end
-  return button
+  return button, made
 end
 
 -- A stack bar: a status bar the game fills with the aura's stack count (Blizzard's "application bar": it sets the
@@ -325,6 +354,39 @@ function A.AddIconGroup(container, key, filter, idSet, size, spacing, order, max
   })
   if not ok then P:Print("the game refused the row for " .. key .. ": " .. tostring(err)) end
   return ok
+end
+
+-- An icon in the Situational row (Reminders.lua) while the aura is up, taking no room while it isn't: a container
+-- hanging from `anchor`'s top right corner by that corner only, so Blizzard sizes it from its one group and it grows
+-- left. Up: `size` + `spacing` + 1 wide (the icon in its right part, the gap to the next icon on its left); down: an
+-- empty layout, 1 x 1. The row's next item hangs from the container's top left corner, 1 to the right, so it sits
+-- exactly one slot further left while the aura is up and in this item's place while it isn't. Returns the container.
+function A.AddRowIcon(unit, anchor, key, filter, idSet, size, spacing)
+  local ok, container = pcall(CreateFrame, "AuraContainer", nil, anchor, "CustomAuraContainerTemplate")
+  if not ok or not container or not container.AddAuraGroup then
+    P:Print("Blizzard's aura display isn't available on this client; auras can't be shown.")
+    return nil
+  end
+  container:SetPoint("TOPRIGHT", anchor, "TOPRIGHT")
+  pcall(container.SetUnit, container, unit)
+  pcall(container.SetFlowLayoutAnchorPoint, container, "TOPRIGHT")
+  local left = AnchorUtil and AnchorUtil.FlowDirection and AnchorUtil.FlowDirection.Left or -1
+  local down = AnchorUtil and AnchorUtil.FlowDirection and AnchorUtil.FlowDirection.Down or -1
+  pcall(container.SetFlowLayoutGrowthDirection, container, left, down)
+  local width = size + spacing + 1
+  local added, err = pcall(container.AddAuraGroup, container, key, filter, {
+    maxFrameCount = 1,
+    initializeFrame = function(b) P:Call("row icon " .. key, StyleIcon, b, size, width) end,
+    candidateFilters = { includeSpellIDs = idSet },
+    layout = { elementWidth = width, elementHeight = size },
+  })
+  if not added then
+    pcall(container.Hide, container)
+    P:Print("the game refused the display for " .. key .. ": " .. tostring(err))
+    return nil
+  end
+  pcall(container.SetEnabled, container, true)
+  return container
 end
 
 -- A missing icon: what draw(clip) creates inside a clipping frame shows only while no aura matching `filter` and

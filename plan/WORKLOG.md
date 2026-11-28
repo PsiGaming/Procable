@@ -2,6 +2,13 @@
 
 What was done and released when. Newest first. The current design is in `DESIGN.md`; this file is history.
 
+## 2026-11-28: `0.1-test.11` published (the Situational row closes up)
+
+**Released:** `v0.1-test.11` (GitHub pre-release). Tested with stubbed WoW functions only (new scenario `row.lua`, which resolves the row's anchors with the widths the game would give); **not yet seen in game** at release.
+- **The Situational area is now a row like Target's, mirrored**, as the author had asked on 2026-11-27 (it was put on the plan instead, and test.08-test.10 kept fixed slots, which put icons in odd places with gaps): it starts at the right edge next to the character and grows left in priority order, closing up; only what shows takes a place. The seal keeps its place in combat; Divine Shield / Divine Protection and Frenzied Regeneration take one only while up; reminders only while missing or counting down.
+- **Priority orders** (the author): Paladin seal, Divine Shield, blessing, aura; Priest Fortitude, Inner Fire, Divine Spirit, Shadowform (Divine Spirit's cast may drop Shadowform); Mage Ice Barrier (Frost only), armor, Arcane Intellect; Druid Frenzied Regeneration, Mark of the Wild, Thorns.
+- How: a chain of anchors the game's layout resolves, also in combat (DESIGN.md §11); one item per reminder showing the chosen choice's icon (a new choice rebuilds it, out of combat); `Media/Blank.tga` (transparent) for the gap inside a countdown's text.
+
 ## 2026-11-28: `0.1-test.10` published (seal nearest the character, shield arc in combat)
 
 **Released:** `v0.1-test.10` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release. From the author's test of test.09 (no debug file):

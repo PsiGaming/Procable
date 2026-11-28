@@ -63,25 +63,29 @@ function M:Build()
   local name = P.Spells.Name(FRENZIED_REGENERATION)
   local ids = P.Spells.IDs(name)
   local enabled = P:Get("classes.DRUID.frenziedRegeneration.enabled")
-  local signature = table.concat({ tostring(size), tostring(enabled), tostring(P:Get("swipe")),
+  local spacing = P:Get("rowSpacing")
+  local signature = table.concat({ tostring(size), tostring(spacing), tostring(enabled), tostring(P:Get("swipe")),
     P.Spells.Signature(ids) }, ";")
   if signature ~= self.selfSignature then
     self.selfSignature = signature
     P.Auras.Clear(self.selfContainer)
     self.selfContainer = nil
     if enabled and next(ids) then
+      -- The Situational row's first item (P.Reminders: the row), a place only while it's up.
       local area = P.areas.situational
-      self.selfHolder = self.selfHolder or CreateFrame("Frame", nil, area)
-      self.selfHolder:SetSize(size, size)
-      self.selfHolder:ClearAllPoints()
-      self.selfHolder:SetPoint("RIGHT", area, "RIGHT", 0, 0)  -- the slot nearest you (Layout.lua)
-      self.selfContainer = P.Auras.NewContainer("player", self.selfHolder)
-      if self.selfContainer then
-        P.Auras.AddIconSlot(self.selfContainer, "procable_druid_frenzied", "HELPFUL|PLAYER", ids, self.selfHolder, size)
-      end
+      self.selfHolder = self.selfHolder or CreateFrame("Frame", nil, area, "DisableUntrustedLayoutScriptsTemplate")
+      self.selfHolder:SetSize(1, 1)
+      self.selfContainer = P.Auras.AddRowIcon("player", self.selfHolder, "procable_druid_frenzied", "HELPFUL|PLAYER",
+        ids, size, spacing)
     end
   end
   P.Reminders.Build()
+  local items = {}
+  if self.selfContainer then
+    items[1] = { anchor = self.selfHolder, edge = { self.selfContainer, "TOPLEFT", 1, 0 },
+      active = function() return true end }
+  end
+  P.Reminders.SetOwnItems(items)
 end
 
 function M:OptionsPage(L)

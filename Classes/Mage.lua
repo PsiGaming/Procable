@@ -11,15 +11,17 @@
 
 local _, P = ...
 
+-- In priority order (the Situational row, right to left; the author, 2026-11-28): Ice Barrier (Frost only: the
+-- talent; others don't have it, so it's skipped), your armor, then Arcane Intellect.
 local REMINDERS = {
-  { key = "arcaneIntellect", nameIDs = { 1459, 1460, 1461, 10156, 10157 }, alsoNameIDs = { 23028 }, warn = 180 },
+  -- In combat only, never outside (the author, 2026-11-28: a 60 s buff); rest areas don't matter.
+  { key = "iceBarrier", nameIDs = { 11426, 13031, 13032, 13033 }, warn = 0, combat = true, short = true },
   { key = "armor", warn = 90, anyChoice = true, choices = {
     { key = "mageArmor", nameIDs = { 6117, 22782, 22783 } },
     { key = "iceArmor", nameIDs = { 7302, 7320, 10219, 10220 } },
     { key = "frostArmor", nameIDs = { 168, 7300, 7301 } },
   } },
-  -- In combat only, never outside (the author, 2026-11-28: a 60 s buff); rest areas don't matter.
-  { key = "iceBarrier", nameIDs = { 11426, 13031, 13032, 13033 }, warn = 0, combat = true, short = true },
+  { key = "arcaneIntellect", nameIDs = { 1459, 1460, 1461, 10156, 10157 }, alsoNameIDs = { 23028 }, warn = 180 },
 }
 
 local M = {}

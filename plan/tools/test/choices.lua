@@ -123,9 +123,9 @@ end
 if CLASS == "PALADIN" then
   local function aura() local t = {} for _, s in ipairs(P.Reminders.DebugSlots()) do if s.reminder.key == "aura" then t[#t+1] = s.debugKey .. "=" .. ((rawget(s.frame, "alpha") or 1) > 0 and "shown" or "hidden") end end return table.concat(t, " ") end
   local one
-  for _, s in ipairs(SLOTS) do if s.key == "procable_reminder_aura_devotion" then one = s end end
+  for _, s in ipairs(SLOTS) do if s.key == "procable_reminder_aura" then one = s end end
   local ids = {} for id in pairs(one.options and one.options.candidateFilters.includeSpellIDs or {}) do ids[#ids + 1] = id end table.sort(ids)
-  print("aura display filter:", one.filter, "IDs:", table.concat(ids, ","), "slot x:", tostring(rawget(P.Reminders.DebugSlots()[4].frame, "point")[4]))
+  print("aura display filter:", one.filter, "IDs:", table.concat(ids, ","), "row place: after the blessing")
   print("aura, out of combat:", aura())
   INCOMBAT = true; fire("PLAYER_REGEN_DISABLED"); print("aura, in combat:", aura())
   fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 7294); print("aura, cast Retribution Aura (icon stays Devotion):", aura())

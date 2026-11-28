@@ -2,7 +2,8 @@
 # (stubs.lua), then runs a scenario. Not proof of in-game behaviour; it catches Lua errors and logic slips.
 #   uv venv /tmp/luachk && uv pip install --python /tmp/luachk/bin/python lupa
 #   /tmp/luachk/bin/python -I plan/tools/test/run.py . plan/tools/test/paladin.lua PALADIN
-# Scenarios: paladin.lua (seal, options, dragging, profiles), v3.lua (any class: what gets built, absorb arcs),
+# Scenarios: row.lua (the Situational row's places as the game would lay them out; PALADIN, PRIEST, MAGE, DRUID),
+# paladin.lua (seal, options, dragging, profiles), v3.lua (any class: what gets built, absorb arcs),
 # classes.lua (reminders, learning ranks), order.lua (row order), priest.lua, others.lua, fixes.lua (seal and
 # Judgement, clock swipe, "From others" column, target changes, reminders in combat and rest areas; PALADIN, DRUID).
 import sys, os

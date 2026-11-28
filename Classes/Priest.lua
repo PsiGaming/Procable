@@ -35,17 +35,19 @@ local ORDER = { "shadowWordPain", "devouringPlague", "vampiricEmbrace", "shadowW
 local LAYOUT = { row = ORDER }
 
 local INNER_FIRE = { 588 }
+-- In priority order (the Situational row, right to left; the author, 2026-11-28): Fortitude, Inner Fire, Divine
+-- Spirit, then Shadowform (casting Divine Spirit may take you out of Shadowform).
 local REMINDERS = {
   -- warn: the rebuff warning's default, seconds before the buff ends.
   { key = "fortitude", nameIDs = { 1243 }, alsoNameIDs = { 21562 }, warn = 180 },
   -- Inner Fire and Shadowform: in combat and for 10 s after it, never otherwise (the author, 2026-11-28); rest areas
   -- don't matter.
   { key = "innerFire", nameIDs = INNER_FIRE, warn = 90, combat = true, afterCombat = 10 },
+  -- Discipline talent, 60 minutes on Forever (Method: on everyone with a mana bar); Prayer of Spirit counts.
+  { key = "divineSpirit", nameIDs = { 14752 }, alsoNameIDs = { 27681 }, warn = 180 },
   -- Shadow (talent; Method: Shadowform halves your Shadow spells' cost): only Priests who have it (known spell); no
   -- end, so no rebuff warning.
   { key = "shadowform", nameIDs = { 15473 }, warn = 0, combat = true, afterCombat = 10 },
-  -- Discipline talent, 60 minutes on Forever (Method: on everyone with a mana bar); Prayer of Spirit counts.
-  { key = "divineSpirit", nameIDs = { 14752 }, alsoNameIDs = { 27681 }, warn = 180 },
 }
 local M = {}
 

@@ -2,10 +2,10 @@
 -- you shows as its icon alone (no border or background, decided 2026-11-27) in the situational area (Priest: Power Word: Fortitude; Warlock: Demon Armor
 -- or Demon Skin; Druid: Mark of the Wild, and Thorns while in Bear Form).
 --
--- How, also in combat (where the game hides your buffs from addons): every reminder has its own slot after the
--- situational area's first slot (the class's own widget), holding a Blizzard "missing icon" (P.Auras.AddMissingIcon):
--- the game itself hides the icon while the buff is up, from any caster, the group version counting (Prayer of
--- Fortitude, Gift of the Wild). Nothing reads the buff.
+-- How, also in combat (where the game hides your buffs from addons): every reminder is an item in the Situational
+-- row (after the class's own items; see "THE SITUATIONAL ROW" below), holding a Blizzard "missing icon"
+-- (P.Auras.AddMissingIcon): the game itself hides the icon while the buff is up, from any caster, the group version
+-- counting (Prayer of Fortitude, Gift of the Wild). Nothing reads the buff. The list's order is the priority order.
 -- Blizzard matches buffs only by spell ID, so a reminder counts the IDs Procable knows for its names: your
 -- spellbook, the written ranks, and every rank seen on you out of combat from any caster (P.Spells learns them;
 -- a new one rebuilds after the fight). A rank never seen and not written (another Druid's higher Thorns) shows the
@@ -33,13 +33,14 @@ local R = {}
 P.Reminders = R
 
 local list, classFile
-local firstSlot = 0  -- slots before the reminders (1 when the class has its own widget there, e.g. the Druid)
-local slots = {}      -- the built slots, in order: { reminder = ..., frame = ... }
-local frames = {}     -- slot frames, reused between builds
+local firstSlot = 0  -- the class's own items before the reminders (the seal and Divine Shield; Frenzied Regeneration)
+local slots = {}      -- the built reminder items, in priority order (see R.Build)
+local anchors, holders = {}, {}  -- each item's anchor (where the row puts it) and holder (its icon's square), reused
 local built = {}      -- containers and clips of the current build (hidden on the next)
 local lastCondition = {}  -- reminder key -> the condition's last known answer
+local knownChoices = {}   -- reminder key -> { choice key, ... } you know, in the list's order
+local ownItems = {}       -- the class's own items, in priority order (R.SetOwnItems)
 local signature
-local MARGIN = 1  -- room in the clip around the icon (as for the seal's missing icon)
 -- The rebuff countdown's last seconds pulse: the Shared page's setting (reminderPulse: on, 25 s by default).
 local function PulseSeconds()
   if not P:Get("reminderPulse.enabled") then return 0 end
@@ -76,35 +77,28 @@ local function Resolve(buff)
 end
 
 -- Choices (2026-11-27, the author): a reminder for one of several buffs (a Paladin's blessings, a Mage's armors),
--- where the player's preference isn't known. Each choice you know gets its own display in the reminder's slot, and
--- only the chosen one shows (our frame's opacity, so a new choice applies at once, also in combat): the last one of
--- yours seen on you (out of combat, saved per character: a blessing cast on someone else doesn't count, and a
--- /reload keeps it; 2026-11-28, after a Wisdom cast on a Mage made the reminder want Wisdom over the Might on you),
--- or before any, the first in the list you know (Blessing of Kings).
+-- where the player's preference isn't known. The reminder shows the chosen one's icon: the last one of yours seen on
+-- you (out of combat, saved per character: a blessing cast on someone else doesn't count, and a /reload keeps it;
+-- 2026-11-28, after a Wisdom cast on a Mage made the reminder want Wisdom over the Might on you), or before any, the
+-- first in the list you know (Blessing of Kings). A new choice rebuilds the reminder (out of combat, where choices
+-- are learned).
 local function Learned()
   if not P.char then return {} end
   P.char.learned.choices = P.char.learned.choices or {}
   return P.char.learned.choices
 end
 
-local function Chosen(reminder)
+-- entries: the choices you know ({ choice = key, ... }), in the list's order. Returns the chosen entry.
+local function Chosen(reminder, entries)
+  local function Find(choice)
+    for _, entry in ipairs(entries) do
+      if entry.choice == choice then return entry end
+    end
+  end
   -- A module may decide instead (suggest(): a choice key, or nil for the default): the Paladin's aura in a group.
-  if reminder.suggest then
-    local wanted = reminder.suggest()
-    for _, slot in ipairs(slots) do
-      if slot.reminder == reminder and slot.choice == wanted then return wanted end
-    end
-    for _, slot in ipairs(slots) do
-      if slot.reminder == reminder then return slot.choice end
-    end
-  end
-  local last = Learned()[reminder.key]
-  for _, slot in ipairs(slots) do
-    if slot.reminder == reminder and slot.choice == last then return last end
-  end
-  for _, slot in ipairs(slots) do
-    if slot.reminder == reminder then return slot.choice end
-  end
+  local wanted
+  if reminder.suggest then wanted = reminder.suggest() else wanted = Learned()[reminder.key] end
+  return Find(wanted) or entries[1]
 end
 
 local function DrawIcon(clip, holder, spellID)
@@ -115,48 +109,73 @@ local function DrawIcon(clip, holder, spellID)
   return icon
 end
 
--- Out of combat (from the class module's Build): one slot per reminder that's on and known. Blizzard's displays
+-- THE SITUATIONAL ROW (2026-11-28, the author: "like the target line but opposite direction"): it starts at the
+-- area's right edge, next to your character, and grows left in priority order, collapsing: only what shows takes a
+-- place. First the class's own items (the Paladin's seal, then Divine Shield; the Druid's Frenzied Regeneration;
+-- R.SetOwnItems), then the reminders in their list's order. The game decides in combat whether a buff is up and
+-- Procable can't read it, so the row is a chain the game's own layout resolves: each item hangs by its top right
+-- corner from the previous item's left edge, and an item that shows nothing has no width:
+--   * a reminder's "missing" icon: the clip around it (P.Auras.AddMissingIcon) has the icon's width plus the gap
+--     while the buff is missing and none while it's up (its margin is half the gap, so the edges meet exactly);
+--   * its rebuff countdown: the game's text, icon and number with the gap as empty room on its left, hung before the
+--     missing icon; an empty text (outside the warning window) has no width;
+--   * a buff that shows while up (Divine Shield): P.Auras.AddRowIcon, a container the game sizes to its one icon;
+--   * the seal: always its place in combat (the author: "always there, in front of anything else"), none out of
+--     combat (nothing of it shows then).
+-- What Procable hides itself (combat-only reminders out of combat, rest areas, conditions, the seal out of combat)
+-- is taken out of the chain by re-hanging the next item (our own frames, R.Update; also in combat).
+-- Each item: { anchor = our frame the row moves, edge = { region, point, x, y }: where the next item hangs }.
+
+local placedAt = setmetatable({}, { __mode = "k" })  -- frame -> where it hangs now (only moved on a change)
+local rowStart  -- the row's start: the area's top right corner
+local function Place(frame, at)
+  if placedAt[frame] == at then return end
+  placedAt[frame] = at
+  frame:ClearAllPoints()
+  frame:SetPoint("TOPRIGHT", at[1], at[2], at[3] or 0, at[4] or 0)
+end
+
+-- Out of combat (from the class module's Build): one item per reminder that's on and known. Blizzard's displays
 -- are only rebuilt when something they depend on changed.
 function R.Build()
   if not list or P.InCombat() then return end
   local size, spacing = P:Get("iconSize"), P:Get("rowSpacing")
   local due, parts = {}, { tostring(size), tostring(spacing), tostring(PulseSeconds()) }
-  local index = 0  -- the reminder's place in the row (a reminder's choices share one)
   for _, reminder in ipairs(list) do
     if Enabled(reminder) then
       local entries = {}
       for _, buff in ipairs(reminder.choices or { reminder }) do
         local name, ids = Resolve(buff)
         if name and P.Spells.Knows(name) and next(ids) then
-          -- choiceIDs: this choice's own IDs (ids may become every choice's, below), to learn the choice from.
-          entries[#entries + 1] = { reminder = reminder, buff = buff, choice = reminder.choices and buff.key or nil,
-            ids = ids, choiceIDs = ids }
+          entries[#entries + 1] = { buff = buff, choice = reminder.choices and buff.key or nil, ids = ids }
         end
-      end
-      -- anyChoice: the reminder is about any of the choices being up (a Hunter's combat aspects), not just the
-      -- chosen one, so each display hides while any of them is up; the chosen one only decides the icon.
-      if reminder.anyChoice and #entries > 1 then
-        local all = {}
-        for _, entry in ipairs(entries) do
-          for id in pairs(entry.ids) do all[id] = true end
-        end
-        for _, entry in ipairs(entries) do entry.ids = all end
       end
       if #entries > 0 then
-        index = index + 1
-        local warn = Warn(classFile, reminder)
-        for _, entry in ipairs(entries) do
-          entry.warn, entry.index = warn, index
-          due[#due + 1] = entry
-          local key = reminder.key .. (entry.choice and (":" .. entry.choice) or "")
-          P:Track("reminders", key, entry.ids)
-          parts[#parts + 1] = key .. "=" .. P.Spells.Signature(entry.ids) .. "/" .. warn
+        local known = {}
+        for _, entry in ipairs(entries) do known[#known + 1] = entry.choice end
+        knownChoices[reminder.key] = known
+        local chosen = Chosen(reminder, entries)
+        -- anyChoice: the reminder is about any of the choices being up (a Hunter's combat aspects), not just the
+        -- chosen one; the chosen one only decides the icon.
+        local ids = chosen.ids
+        if reminder.anyChoice and #entries > 1 then
+          ids = {}
+          for _, entry in ipairs(entries) do
+            for id in pairs(entry.ids) do ids[id] = true end
+          end
         end
+        local warn = Warn(classFile, reminder)
+        due[#due + 1] = { reminder = reminder, entries = entries, chosen = chosen, ids = ids, warn = warn }
+        local key = reminder.key .. (chosen.choice and (":" .. chosen.choice) or "")
+        P:Track("reminders", reminder.key, ids)
+        parts[#parts + 1] = key .. "=" .. P.Spells.Signature(ids) .. "/" .. warn
+      else
+        knownChoices[reminder.key] = nil
       end
     end
   end
-  -- The Situational area is as wide as the slots in use: the class's own ones, then one per reminder (Layout.lua).
-  P:SetSituationalSlots(firstSlot + index)
+  -- The Situational area is as wide as its items: the class's own ones, then one per reminder (Layout.lua).
+  P:SetSituationalSlots(firstSlot + #due)
   local new = table.concat(parts, ";")
   if new ~= signature then
     signature = new
@@ -167,51 +186,71 @@ function R.Build()
     wipe(built)
     wipe(slots)
     local area = P.areas.situational
-    for i, entry in ipairs(due) do
-      local frame = frames[i] or CreateFrame("Frame", nil, area)
-      frames[i] = frame
-      frame:SetSize(size, size)
-      frame:ClearAllPoints()
-      -- Right to left from the slot nearest you (Layout.lua): the class's own slots first, then the reminders.
-      frame:SetPoint("RIGHT", area, "RIGHT", -(firstSlot + entry.index - 1) * (size + spacing), 0)
-      frame:Show()
+    local margin = spacing / 2
+    for i, d in ipairs(due) do
+      -- Frames anchored to the game's sized displays opt out of untrusted layout scripts (see AddMissingIcon).
+      local anchor = anchors[i] or CreateFrame("Frame", nil, area, "DisableUntrustedLayoutScriptsTemplate")
+      anchors[i] = anchor
+      anchor:SetSize(1, 1)
+      anchor:Show()
+      placedAt[anchor] = nil
+      local holder = holders[i] or CreateFrame("Frame", nil, area, "DisableUntrustedLayoutScriptsTemplate")
+      holders[i] = holder
+      holder:SetSize(size, size)
+      holder:Show()
+      local reminder, chosen = d.reminder, d.chosen
       local icon
-      local key = "procable_reminder_" .. entry.reminder.key .. (entry.choice and ("_" .. entry.choice) or "")
-      local iconID = entry.buff.nameIDs[1]
+      local key = "procable_reminder_" .. reminder.key
+      local iconID = chosen.buff.nameIDs[1]
       -- ownOnly: only your own cast of the buff counts (a Paladin's aura: another Paladin's on you doesn't).
-      local filter = entry.reminder.ownOnly and "HELPFUL|PLAYER" or "HELPFUL"
-      local container, clip = P.Auras.AddMissingIcon("player", frame, key,
-        filter, entry.ids, size, MARGIN, function(c) icon = DrawIcon(c, frame, iconID) end)
-      built[#built + 1] = { container = container, clip = clip }
+      local filter = reminder.ownOnly and "HELPFUL|PLAYER" or "HELPFUL"
+      -- The rebuff countdown first in the chain (empty, no width), then the missing icon's square.
+      local link = { anchor, "TOPRIGHT" }
       local warnKey, pulseKey = key .. "_warn", key .. "_pulse"
-      if entry.warn > 0 then
-        local warning = P.Auras.NewContainer("player", frame)
+      if d.warn > 0 then
+        local warning = P.Auras.NewContainer("player", holder)
         if warning then
           -- The last seconds pulse (2026-11-28, the author: class buffs lasting over 4 minutes; `short` reminders
-          -- such as Ice Barrier never do). Two of the game's countdowns on the same spot: the normal one down to the
-          -- pulse's start, the pulsing one below; the game picks which shows from the real time left.
-          local pulse = (not entry.reminder.short) and math.min(PulseSeconds(), entry.warn) or 0
+          -- such as Ice Barrier never do). Two of the game's countdowns: the normal one down to the pulse's start,
+          -- the pulsing one below; the game picks which shows from the real time left.
+          local pulse = (not reminder.short) and math.min(PulseSeconds(), d.warn) or 0
           local texture = P.SpellIcon(iconID) or 134400
-          if entry.warn > pulse then
-            P.Auras.AddCountdownSlot(warning, warnKey, filter, entry.ids, frame, size, entry.warn, texture,
-              YELLOW[1], YELLOW[2], YELLOW[3], { from = pulse })
+          local function Countdown(slotKey, window, opts)
+            opts.chain = { link[1], link[2], spacing }
+            local _, text = P.Auras.AddCountdownSlot(warning, slotKey, filter, d.ids, holder, size, window, texture,
+              YELLOW[1], YELLOW[2], YELLOW[3], opts)
+            if text then link = { text, "TOPLEFT" } end
           end
-          if pulse > 0 then
-            P.Auras.AddCountdownSlot(warning, pulseKey, filter, entry.ids, frame, size, pulse, texture,
-              YELLOW[1], YELLOW[2], YELLOW[3], { pulse = true })
-          end
+          if d.warn > pulse then Countdown(warnKey, d.warn, { from = pulse }) end
+          if pulse > 0 then Countdown(pulseKey, pulse, { pulse = true }) end
           built[#built + 1] = { container = warning }
         end
       end
-      -- Everything after `choiceIDs` is for the debug companion (where each part really is).
-      slots[#slots + 1] = { reminder = entry.reminder, frame = frame, choice = entry.choice,
-        choiceIDs = entry.choiceIDs, ids = entry.ids, warn = entry.warn, container = container, clip = clip,
+      holder:ClearAllPoints()
+      holder:SetPoint("TOPRIGHT", link[1], link[2], 0, 0)
+      local container, clip = P.Auras.AddMissingIcon("player", holder, key,
+        filter, d.ids, size, margin, function(c) icon = DrawIcon(c, holder, iconID) end)
+      built[#built + 1] = { container = container, clip = clip }
+      -- The next item hangs from the clip's left edge: half a gap further left, and down to the holder's top.
+      local edge = clip and { clip, "TOPLEFT", -margin, -margin } or { holder, "TOPLEFT", -spacing, 0 }
+      -- Everything after `edge` is also for the debug companion (where each part really is).
+      slots[#slots + 1] = { reminder = reminder, anchor = anchor, edge = edge, frame = holder,
+        choice = chosen.choice, entries = d.entries, ids = d.ids, warn = d.warn, container = container, clip = clip,
         icon = icon, warnKeys = { warnKey, pulseKey },
-        debugKey = entry.reminder.key .. (entry.choice and (":" .. entry.choice) or "") }
+        debugKey = reminder.key .. (chosen.choice and (":" .. chosen.choice) or "") }
     end
-    for i = #due + 1, #frames do frames[i]:Hide() end
+    for i = #due + 1, #holders do
+      holders[i]:Hide()
+      anchors[i]:Hide()
+    end
   end
   R.Scan(true)
+end
+
+-- The class's own items, before the reminders (from its Build, out of combat): { anchor, edge, active(fighting) }.
+function R.SetOwnItems(items)
+  ownItems = items or {}
+  R.Update()
 end
 
 -- At a campfire (2026-11-28, the author: really at it, not just nearby): Forever's "Welcoming Campfire" buff
@@ -241,10 +280,12 @@ local function ScanYourBuffs()
     if not P.IsSecret(id) then
       if AT_CAMPFIRE[id] then near = true end
       for _, slot in ipairs(slots) do
-        if slot.choice and slot.choiceIDs[id] and IsYou(aura.sourceUnit)
-          and learned[slot.reminder.key] ~= slot.choice then
-          learned[slot.reminder.key] = slot.choice
-          changed = true
+        for _, entry in ipairs(slot.entries) do
+          if entry.choice and entry.ids[id] and IsYou(aura.sourceUnit)
+            and learned[slot.reminder.key] ~= entry.choice then
+            learned[slot.reminder.key] = entry.choice
+            changed = true
+          end
         end
       end
     end
@@ -269,9 +310,17 @@ local function InCombatWindow(reminder)
   return reminder.afterCombat ~= nil and fightEnded ~= nil and GetTime() - fightEnded < reminder.afterCombat
 end
 
--- Which slots show (our own frames' opacity: fine in combat). The buff itself is left to the game.
+-- Which items show (our own frames' opacity: fine in combat), and the row's chain through the ones that do (see
+-- R.Build). The buffs themselves are left to the game.
 function R.Update()
   if not list then return end
+  local area = P.areas.situational
+  if area and (not rowStart or rowStart[1] ~= area) then rowStart = { area, "TOPRIGHT", 0, 0 } end
+  local at = area and rowStart
+  for _, item in ipairs(ownItems) do
+    if at then Place(item.anchor, at) end
+    if item.active(fighting) then at = item.edge end
+  end
   local resting = P:Get("reminders.hideResting") and Resting()
   for _, slot in ipairs(slots) do
     local reminder = slot.reminder
@@ -293,16 +342,14 @@ function R.Update()
         slot.hiddenBy = slot.hiddenBy or "condition"
       end
     end
-    if slot.choice and Chosen(reminder) ~= slot.choice then
-      show = false
-      slot.hiddenBy = slot.hiddenBy or "not chosen"
-    end
     slot.frame:SetAlpha(show and 1 or 0)
+    if at then Place(slot.anchor, at) end
+    if show then at = slot.edge end
   end
 end
 
--- The slot frame of a reminder (its first choice's), for a module's own widget in the same place; and the choices
--- you know (in the list's order).
+-- The square of a reminder's icon, for a module's own widget in the same place; and the choices you know (in the
+-- list's order).
 function R.SlotFrame(key)
   for _, slot in ipairs(slots) do
     if slot.reminder.key == key then return slot.frame end
@@ -310,11 +357,7 @@ function R.SlotFrame(key)
 end
 
 function R.KnownChoices(key)
-  local out = {}
-  for _, slot in ipairs(slots) do
-    if slot.reminder.key == key and slot.choice then out[#out + 1] = slot.choice end
-  end
-  return out
+  return knownChoices[key] or {}
 end
 
 function R.Resting()
@@ -370,8 +413,11 @@ function R.Scan(force)
     return
   end
   local near, changed = ScanYourBuffs()
-  if near ~= campfire or changed or force then
-    campfire = near
+  local moved = near ~= campfire
+  campfire = near
+  if changed then
+    R.Build()  -- a new choice: its icon (Build ends here again, with nothing new to learn)
+  elseif moved or force then
     R.Update()
   end
 end

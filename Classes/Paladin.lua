@@ -266,11 +266,10 @@ function M:Build()
   self:BuildOverlap()
   local area = P.areas.situational
   local size = P:Get("iconSize")
-  -- The holder shows only in combat (its opacity): the countdown and the missing icon are inside it.
+  -- The holder shows only in combat (its opacity): the countdown and the missing icon are inside it. It's the
+  -- Situational row's first item (the place nearest you; P.Reminders places it, see M:RowItems).
   if not self.holder then self.holder = CreateFrame("Frame", nil, area) end
   self.holder:SetSize(size, size)
-  self.holder:ClearAllPoints()
-  self.holder:SetPoint("RIGHT", area, "RIGHT", 0, 0)  -- the slot nearest you, always (Layout.lua)
   self.holder:SetAlpha(P.InCombat() and 1 or 0)
 
   local ids = self:SealIDs()
@@ -294,6 +293,7 @@ function M:Build()
   end
   local signature = table.concat(parts, ";")
   if signature == self.signature then
+    self:RowItems()
     self:ReadSeal()
     return
   end
@@ -332,23 +332,38 @@ function M:Build()
     end
   end
 
-  -- Divine Shield and Divine Protection: in the situational area's second slot (left of the seal) while up (the
-  -- author's choice, 2026-11-27: the Alerts area is gone; 2026-11-28: next after the seal in priority).
+  -- Divine Shield and Divine Protection: the Situational row's second item (after the seal) while up, taking no
+  -- place otherwise (the author's choice, 2026-11-27: the Alerts area is gone; 2026-11-28: next after the seal in
+  -- priority, and the row closes up).
   P.Auras.Clear(self.shieldContainer)
   self.shieldContainer = nil
   if P:Get("classes.PALADIN.divineShield.enabled") then
-    if not self.shieldHolder then self.shieldHolder = CreateFrame("Frame", nil, area) end
-    self.shieldHolder:SetSize(size, size)
-    self.shieldHolder:ClearAllPoints()
-    self.shieldHolder:SetPoint("RIGHT", area, "RIGHT", -(size + P:Get("rowSpacing")), 0)
-    self.shieldContainer = P.Auras.NewContainer("player", self.shieldHolder)
-    if self.shieldContainer then
-      P.Auras.AddIconSlot(self.shieldContainer, "procable_divine_shield", "HELPFUL|PLAYER", P.IdSet(DIVINE_SHIELD),
-        self.shieldHolder, size)
+    if not self.shieldHolder then
+      self.shieldHolder = CreateFrame("Frame", nil, area, "DisableUntrustedLayoutScriptsTemplate")
     end
+    self.shieldHolder:SetSize(1, 1)
+    self.shieldContainer = P.Auras.AddRowIcon("player", self.shieldHolder, "procable_divine_shield",
+      "HELPFUL|PLAYER", P.IdSet(DIVINE_SHIELD), size, P:Get("rowSpacing"))
   end
 
+  self:RowItems()
   self:ReadSeal()
+end
+
+-- The Situational row's first items (P.Reminders: the row): the seal, its place always in combat and none out of
+-- combat (nothing of it shows then); then Divine Shield / Divine Protection, a place only while up.
+function M:RowItems()
+  local spacing = P:Get("rowSpacing")
+  local items = {}
+  if self.holder then
+    items[#items + 1] = { anchor = self.holder, edge = { self.holder, "TOPLEFT", -spacing, 0 },
+      active = function(fighting) return fighting and M.sealContainer ~= nil end }
+  end
+  if self.shieldContainer then
+    items[#items + 1] = { anchor = self.shieldHolder, edge = { self.shieldContainer, "TOPLEFT", 1, 0 },
+      active = function() return true end }
+  end
+  P.Reminders.SetOwnItems(items)
 end
 
 ---------------------------------------------------------------------------
@@ -493,7 +508,7 @@ function M:QueueGroupScan()
     scanPending = false
     M:ScanGroupAuras()
     M:UpdateOverlap()
-    P.Reminders.Update()
+    P.Reminders.Build()  -- the suggested aura may have changed: its icon (rebuilt only if it did)
   end)
 end
 
