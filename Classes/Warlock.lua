@@ -75,9 +75,7 @@ function M:OptionsPage(L)
     "Your Voidwalker's Sacrifice shield as an arc right of your character that drains as it absorbs.",
     function() return P:Get("classes.WARLOCK.sacrificeReticle.enabled") end,
     function(on) P:Set("classes.WARLOCK.sacrificeReticle.enabled", on); P:BuildClass() end)
-  L:ArcLook("classes.WARLOCK.sacrificeReticle")
-  P.Shield.Options(L, "WARLOCK")
-  L:Heading("Reminders")
+  L:ArcLook("classes.WARLOCK.sacrificeReticle")  L:Heading("Reminders")
   P.Reminders.Options(L, "WARLOCK", { REMINDERS[1] },
     { demonArmor = (P.SpellName(DEMON_ARMOR) or "Demon Armor") .. " missing" })
   L:Text("Coming next: Soul Shards.", "GameFontDisableSmall")

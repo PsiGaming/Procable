@@ -1,5 +1,5 @@
 -- Procable_Debug: Procable's debug companion (same zip, loaded on demand). Procable loads it at login, or when the
--- player ticks "Collect debug data" (General page), and it collects what helps improve Procable into its own saved
+-- player ticks "Collect debug data" (Debug page), and it collects what helps improve Procable into its own saved
 -- file, Procable_Debug.lua (written on /reload or logout), apart from Procable's settings. While the setting is off
 -- nothing is loaded; switched off after loading, nothing more is recorded.
 --
@@ -10,7 +10,7 @@
 --   cast     your casts: spell, ID, which tracked list has it, target there or not, nameplates up
 --   unit     the crowd control displays per unit: shown or not and why ("dead", "gone", "nameplate removed",
 --            "dead: secret" when the game hides it); only real changes ("gone" and "nameplate removed" count as one
---            state, and a unit that never existed isn't logged going away)
+--            state, a unit that never existed isn't logged going away, and nameplates only during fights)
 --   auras    out of combat: your own auras on your target and on you, and which tracked list has each ID, or "not
 --            tracked" (finds IDs Procable misses); each ID once per session per unit
 --   build    Procable's displays being (re)built, in milliseconds, when it took 5 ms or more
@@ -178,6 +178,8 @@ local function Sink(kind, data)
     local last = lastUnit[data.unit]
     lastUnit[data.unit] = state
     if state == last or (last == nil and state == "gone") then return end
+    -- Nameplates coming and going out of combat tell nothing (half of the 2026-11-28 file's unit entries).
+    if not InCombatLockdown() and type(data.unit) == "string" and data.unit:find("^nameplate") then return end
     data.refresh = nil
   elseif kind == "build" then
     if type(data.ms) ~= "number" or data.ms < 5 then return end
@@ -286,7 +288,10 @@ end
 
 local function LayoutSnapshot(slot, why)
   local expires = BuffExpires(slot)
+  local okR, resting = pcall(IsResting)
   Add("layout", { what = slot.debugKey or slot.reminder.key, why = why, warn = slot.warn,
+    hiddenBy = slot.hiddenBy, resting = okR and Num(resting) or "error",
+    atCampfire = P.Reminders.AtCampfire and P.Reminders.AtCampfire() or nil,
     buffLeft = type(expires) == "number" and Num(expires - GetTime()) or (expires or "missing"),
     slotAlpha = Get(slot.frame, "GetAlpha"), slot = Rect(slot.frame), missingIcon = Rect(slot.icon),
     missingClip = Rect(slot.clip), missingDisplay = Rect(slot.container), countdown = Countdowns(slot) })

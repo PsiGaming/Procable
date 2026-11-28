@@ -61,7 +61,6 @@ function M:OptionsPage(L)
   L:Heading("Reminders")
   P.Reminders.Options(L, "HUNTER", REMINDERS, { aspect = "No combat aspect (in combat or with an enemy targeted; "
     .. "Cheetah and Pack don't count)" })
-  P.Shield.Options(L, "HUNTER")
 end
 
 function M:Init()

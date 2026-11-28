@@ -17,7 +17,8 @@ local REMINDERS = {
     { key = "iceArmor", nameIDs = { 7302, 7320, 10219, 10220 } },
     { key = "frostArmor", nameIDs = { 168, 7300, 7301 } },
   } },
-  { key = "iceBarrier", nameIDs = { 11426, 13031, 13032, 13033 }, warn = 0 },
+  -- In combat only, never outside (the author, 2026-11-28: a 60 s buff); rest areas don't matter.
+  { key = "iceBarrier", nameIDs = { 11426, 13031, 13032, 13033 }, warn = 0, combat = true, short = true },
 }
 
 local M = {}
@@ -33,9 +34,8 @@ function M:OptionsPage(L)
   P.Reminders.Options(L, "MAGE", REMINDERS, {
     arcaneIntellect = (P.SpellName(1459) or "Arcane Intellect") .. " missing",
     armor = "Armor missing (the last one you cast; " .. (P.SpellName(6117) or "Mage Armor") .. " to start)",
-    iceBarrier = (P.SpellName(11426) or "Ice Barrier") .. " missing (Frost)",
+    iceBarrier = (P.SpellName(11426) or "Ice Barrier") .. " missing (Frost; in combat only)",
   })
-  P.Shield.Options(L, "MAGE")
 end
 
 function M:Init()

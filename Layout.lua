@@ -164,14 +164,19 @@ local function BuildGrid()
     end
     line:ClearAllPoints()
     if center then line:SetColorTexture(1, 0.72, 0.2, 0.6) else line:SetColorTexture(1, 1, 1, 0.12) end
+    -- Whole screen pixels (Blizzard's PixelUtil, as Dominos' grid does): a 1-unit line at an offset that falls
+    -- between pixels rounds to nothing on screens where a UI unit isn't a whole number of pixels (the author's
+    -- laptop, a non-standard aspect ratio: many horizontal lines missing, 2026-11-28). Offsets snap to a pixel,
+    -- the thickness is at least one pixel.
+    local SetPoint = PixelUtil and PixelUtil.SetPoint or function(region, ...) region:SetPoint(...) end
     if vertical then
-      line:SetPoint("TOP", grid, "TOP", offset, 0)
-      line:SetPoint("BOTTOM", grid, "BOTTOM", offset, 0)
-      line:SetWidth(1)
+      SetPoint(line, "TOP", grid, "TOP", offset, 0)
+      SetPoint(line, "BOTTOM", grid, "BOTTOM", offset, 0)
+      if PixelUtil then PixelUtil.SetWidth(line, 1, 1) else line:SetWidth(1) end
     else
-      line:SetPoint("LEFT", grid, "LEFT", 0, offset)
-      line:SetPoint("RIGHT", grid, "RIGHT", 0, offset)
-      line:SetHeight(1)
+      SetPoint(line, "LEFT", grid, "LEFT", 0, offset)
+      SetPoint(line, "RIGHT", grid, "RIGHT", 0, offset)
+      if PixelUtil then PixelUtil.SetHeight(line, 1, 1) else line:SetHeight(1) end
     end
     line:Show()
   end
@@ -209,6 +214,10 @@ function P:SetUnlocked(on)
   self:RefreshGrid()
   if self.SyncOptions then self:SyncOptions() end
 end
+
+-- The grid's pixels depend on the UI scale and the resolution: redraw it when either changes.
+P:On("UI_SCALE_CHANGED", function() P:RefreshGrid() end)
+P:On("DISPLAY_SIZE_CHANGED", function() P:RefreshGrid() end)
 
 P:On("PLAYER_REGEN_DISABLED", function()
   if P.unlocked then

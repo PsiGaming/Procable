@@ -38,9 +38,12 @@ local INNER_FIRE = { 588 }
 local REMINDERS = {
   -- warn: the rebuff warning's default, seconds before the buff ends.
   { key = "fortitude", nameIDs = { 1243 }, alsoNameIDs = { 21562 }, warn = 180 },
-  { key = "innerFire", nameIDs = INNER_FIRE, warn = 90 },
-  -- Shadow (talent; Method: Shadowform halves your Shadow spells' cost): no end, so no rebuff warning.
-  { key = "shadowform", nameIDs = { 15473 }, warn = 0 },
+  -- Inner Fire and Shadowform: in combat and for 10 s after it, never otherwise (the author, 2026-11-28); rest areas
+  -- don't matter.
+  { key = "innerFire", nameIDs = INNER_FIRE, warn = 90, combat = true, afterCombat = 10 },
+  -- Shadow (talent; Method: Shadowform halves your Shadow spells' cost): only Priests who have it (known spell); no
+  -- end, so no rebuff warning.
+  { key = "shadowform", nameIDs = { 15473 }, warn = 0, combat = true, afterCombat = 10 },
   -- Discipline talent, 60 minutes on Forever (Method: on everyone with a mana bar); Prayer of Spirit counts.
   { key = "divineSpirit", nameIDs = { 14752 }, alsoNameIDs = { 27681 }, warn = 180 },
 }
@@ -83,13 +86,11 @@ function M:OptionsPage(L)
     function(on) P:Set("classes.PRIEST.innerFireReticle.enabled", on); P:BuildClass() end)
   L:Slider("Charges when cast", 1, 40, 1, function() return P:Get("classes.PRIEST.innerFireReticle.maxCharges") end,
     function(v) P:Set("classes.PRIEST.innerFireReticle.maxCharges", v); P:BuildClass() end)
-  L:ArcLook("classes.PRIEST.innerFireReticle")
-  P.Shield.Options(L, "PRIEST")
-  L:Heading("Reminders")
+  L:ArcLook("classes.PRIEST.innerFireReticle")  L:Heading("Reminders")
   P.Reminders.Options(L, "PRIEST", REMINDERS, {
     fortitude = (P.SpellName(1243) or "Power Word: Fortitude") .. " missing",
-    innerFire = (P.SpellName(588) or "Inner Fire") .. " missing",
-    shadowform = (P.SpellName(15473) or "Shadowform") .. " missing",
+    innerFire = (P.SpellName(588) or "Inner Fire") .. " missing (in combat)",
+    shadowform = (P.SpellName(15473) or "Shadowform") .. " missing (in combat)",
     divineSpirit = (P.SpellName(14752) or "Divine Spirit") .. " missing",
   })
 end

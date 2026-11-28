@@ -3,8 +3,8 @@
 -- Warlock's right arc is the Voidwalker's Sacrifice (the author's choice).
 --
 -- When it shows (the author's design, 2026-11-27):
---   * General page: "Show Power Word: Shield" for every class (on by default), its colour and opacity.
---   * Each class page: Default (follow the General page), Always on, Always off, or Custom: ticked specs and, for
+--   * All on the Shared options page (2026-11-28): "Show it on every class" (on by default), its colour and opacity;
+--   * and for your class: Default (follow that), Always on, Always off, or Custom: ticked specs and, for
 --     classes with forms (Druid; a Priest's Shadowform), ticked forms; Custom shows the arc when the current spec
 --     OR the current form is ticked (the author's choice).
 -- Specs are talent trees by position, the one with the most points (P.Spells.SpecIndex). Forms: the game's
@@ -21,7 +21,7 @@ P.Shield = S
 -- Every rank: another Priest's shield on you may be a rank you don't have.
 local POWER_WORD_SHIELD = { 17, 592, 600, 3747, 6065, 6066, 10898, 10899, 10900, 10901 }
 local MODES = { "default", "on", "off", "custom" }
-local MODE_LABELS = { default = "Default (General page)", on = "Always on", off = "Always off", custom = "Custom" }
+local MODE_LABELS = { default = "Default (as above)", on = "Always on", off = "Always off", custom = "Custom" }
 
 -- Talent trees by position (Forever's order: the Paladin's in game, PsiLab 2026-11-23; all five confirmed by the
 -- author, 2026-11-27).
@@ -31,17 +31,19 @@ local SPECS = {
   DRUID = { "Balance", "Feral Combat", "Restoration" },
   WARLOCK = { "Affliction", "Demonology", "Destruction" },
   HUNTER = { "Beast Mastery", "Marksmanship", "Survival" },
-  MAGE = { "Arcane", "Fire", "Frost" },  -- not yet confirmed in game
+  MAGE = { "Arcane", "Fire", "Frost" },  -- confirmed by the author ("pretty sure"), 2026-11-28
 }
--- Forms by key: the spells that put you in them (every rank or version). "none": no form.
+-- Forms by key: the spells that put you in them (every rank or version). "none": no form. `inherit`: not offered
+-- (2026-11-28, the author: no point choosing them); in them the arc does what the form you came from says (Bear ->
+-- Travel keeps showing it when Bear is ticked). A form Procable doesn't know does the same.
 local FORMS = {
   DRUID = {
     { key = "none", label = "No form (caster)" },
     { key = "bear", ids = { 5487, 9634 } },
     { key = "cat", ids = { 768 } },
-    { key = "travel", ids = { 783 } },
-    { key = "aquatic", ids = { 1066 } },
     { key = "moonkin", ids = { 24858 } },
+    { key = "travel", ids = { 783 }, inherit = true },
+    { key = "aquatic", ids = { 1066 }, inherit = true },
   },
   PRIEST = {
     { key = "none", label = "No form" },
@@ -78,12 +80,33 @@ local function MapForms()
   end
 end
 
+local inherited = {}  -- form keys that take the previous form's answer
+for _, forms in pairs(FORMS) do
+  for _, form in ipairs(forms) do if form.inherit then inherited[form.key] = true end end
+end
+local lastForm  -- the last form that isn't inherited
+
 local function CurrentForm()
-  if not GetShapeshiftForm then return nil end
+  if not GetShapeshiftForm then return lastForm end
+  if next(formByIndex) == nil and not P.InCombat() then MapForms() end  -- asked before the first build
   local ok, index = pcall(GetShapeshiftForm)
-  if not ok or P.IsSecret(index) then return nil end
-  if index == 0 then return "none" end
-  return formByIndex[index]
+  if not ok or P.IsSecret(index) then return lastForm end
+  local key = index == 0 and "none" or formByIndex[index]
+  if key == nil or inherited[key] then return lastForm end
+  lastForm = key
+  return key
+end
+
+-- Shared with other per-form settings (2026-11-28: the Druid's Thorns reminder): the current form's key ("none",
+-- "bear", ...; Travel / Aquatic give the form before them; nil when not known yet), and the forms offered.
+S.CurrentForm = CurrentForm
+
+function S.OfferedForms(classFile)
+  local out = {}
+  for _, form in ipairs(FORMS[classFile] or {}) do
+    if not form.inherit then out[#out + 1] = { key = form.key, label = FormLabel(form) } end
+  end
+  return out
 end
 
 -- Whether the arc should show now.
@@ -139,11 +162,19 @@ P:On("UPDATE_SHAPESHIFT_FORMS", function() if not P.InCombat() then MapForms() e
 P:On("TRAIT_CONFIG_UPDATED", function() S.Update() end)
 P:On("PLAYER_ENTERING_WORLD", function() S.Update() end)
 
--- The class page's part.
+-- The Shared page's section (2026-11-28, the author: the whole setup in one place): the setting every class
+-- follows by default, the arc's look, then your class's own choice.
 function S.Options(L, classFile)
   L:Heading(P.SpellName(17) or "Power Word: Shield")
-  L:Text("An arc that drains as the shield absorbs damage (yours or any Priest's), "
-    .. (classFile == "WARLOCK" and "left" or "right") .. " of your character.", "GameFontDisableSmall")
+  L:Text("An arc beside your character that drains as a Priest's shield on you absorbs damage (right of you; left on "
+    .. "a Warlock, whose right arc is Sacrifice).", "GameFontDisableSmall")
+  L:Check("Show it on every class", "What every class does on \"Default\" below.",
+    function() return P:Get("shieldArc.enabled") end,
+    function(on) P:Set("shieldArc.enabled", on); P:BuildClass() end)
+  L:ArcLook("shieldArc")
+  local module = P:ClassModule()
+  if not (classFile and SPECS[classFile] and module) then return end
+  L:Heading("This class: " .. (module.title or classFile))
   local choices = {}
   for _, mode in ipairs(MODES) do choices[#choices + 1] = { key = mode, label = MODE_LABELS[mode] } end
   L:Choice("Show", choices, function() return S.Mode(classFile) end, function(mode)
@@ -151,16 +182,30 @@ function S.Options(L, classFile)
     P:BuildClass()
   end)
   L:Text("Custom: shown in a ticked spec or a ticked form.", "GameFontDisableSmall")
-  local boxes = {}
-  for index, label in ipairs(SPECS[classFile] or {}) do
-    boxes[#boxes + 1] = L:Check(label, "Your spec: the talent tree with the most points.",
-      function() return P:Get(Path(classFile, "specs." .. index)) end,
-      function(on) P:Set(Path(classFile, "specs." .. index), on or nil); P:BuildClass() end)
-  end
+  -- Specs left, forms right (2026-11-28, the author: two columns).
+  local specs, forms = SPECS[classFile] or {}, {}
   for _, form in ipairs(FORMS[classFile] or {}) do
-    boxes[#boxes + 1] = L:Check(FormLabel(form), nil,
-      function() return P:Get(Path(classFile, "forms." .. form.key)) end,
-      function(on) P:Set(Path(classFile, "forms." .. form.key), on or nil); P:BuildClass() end)
+    if not form.inherit then forms[#forms + 1] = form end
+  end
+  local FORM_COLUMN = 220
+  if #forms > 0 then
+    L:ColumnHeads("Spec", "Form", "In a form not listed here (Travel or Aquatic Form) the arc does what the form "
+      .. "you came from says.", FORM_COLUMN)
+  end
+  local boxes = {}
+  for row = 1, math.max(#specs, #forms) do
+    if specs[row] then
+      boxes[#boxes + 1] = L:Check(specs[row], "Your spec: the talent tree with the most points.",
+        function() return P:Get(Path(classFile, "specs." .. row)) end,
+        function(on) P:Set(Path(classFile, "specs." .. row), on or nil); P:BuildClass() end)
+    end
+    local form = forms[row]
+    if form then
+      boxes[#boxes + 1] = L:Check(FormLabel(form), nil,
+        function() return P:Get(Path(classFile, "forms." .. form.key)) end,
+        function(on) P:Set(Path(classFile, "forms." .. form.key), on or nil); P:BuildClass() end,
+        FORM_COLUMN, specs[row] == nil)
+    end
   end
   L:OnRefresh(function()
     local custom = S.Mode(classFile) == "custom"

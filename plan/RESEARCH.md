@@ -111,6 +111,12 @@ Use **both**: the Cooldown Manager for the player's own spells (buffs, debuffs o
 - **Procable's cost:** recent average 0.03-0.28 ms per frame; one peak of 140-200 ms per session, most likely the login build (see DESIGN.md §13, one aura group per unit). test.05's debug `build` entries will show it.
 - **The debug log itself:** 245 of the 300 unit entries were empty units at login (fixed for test.05), and seals showed "not tracked" because they weren't registered (fixed).
 
+**`0.1-test.07.1`, 2026-11-28** (Druid, Warlock, a low-level Priest; kept with the author's private data):
+- **The reminder icons seen in two places weren't Procable's at those moments:** in all 12 `layout` snapshots (Mark of the Wild, Thorns, Demon Armor / Skin; in the warning window and after the buff ended) Procable's own slot had opacity 0 (plain values). Thorns: not in Bear Form (by design). Mark of the Wild, Demon Armor: no condition, so most likely "Hide in rest areas" (campfire buffs "Camp Benefits" / "Welcoming Campfire" were on; resting wasn't recorded: the next build logs it, and why a slot is hidden). Where Procable's parts can be measured (the slot, the countdown's button, the "missing" icon's texture), they sit exactly on the slot (40 x 40 at scale 0.9); the countdown's text and the missing display's clip are secret (positions and sizes hidden from addons). So the other icons come from another addon or the game: still to find (`/fstack`).
+- **Enemy IDs are readable in combat:** every nameplate added during a fight had a plain `UnitGUID` (counts 1-6 per fight, never secret). The guessed CC countdown can recognise a returning nameplate. No CC was cast, so the cast-time checks (`targetPlate`) have no data yet.
+- **Build cost down:** login build 79 ms (Druid), session peak 93 ms (Druid; was 177 ms with one group per spell), 15 ms on the Priest.
+- Not in a group in any fight (no party-target data).
+
 ## To confirm in game (PsiLab module)
 
 Results so far: PsiLab 0.1.10 file of 2026-11-27 (Paladin, Druid, Warlock; kept with the author's private data, not in this repo). Details also in `knowledge/forever-vs-vanilla.md`.

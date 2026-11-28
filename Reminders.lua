@@ -21,7 +21,10 @@
 -- condition = function() return true/false, or nil when it can't tell (then the last answer stays) end (optional),
 -- warn = seconds (the rebuff warning's default), settingKey (share another reminder's settings) }, or instead of
 -- nameIDs / alsoNameIDs: choices = { { key, nameIDs, alsoNameIDs }, ... } (one of several buffs: see Chosen), and
--- anyChoice = true when any choice being up counts (see R.Build).
+-- anyChoice = true when any choice being up counts (see R.Build); combat = true: only in combat (short buffs;
+-- rest areas don't matter), afterCombat = seconds it stays after the fight (2026-11-28, the author); short = true
+-- for a buff of 4 minutes or less (Ice Barrier): its rebuff countdown never pulses; ownOnly = true: only your own
+-- cast counts (a Paladin's aura).
 -- Settings: classes.<CLASS>.reminders.<key>.enabled and .warn.
 
 local _, P = ...
@@ -37,6 +40,11 @@ local built = {}      -- containers and clips of the current build (hidden on th
 local lastCondition = {}  -- reminder key -> the condition's last known answer
 local signature
 local MARGIN = 1  -- room in the clip around the icon (as for the seal's missing icon)
+-- The rebuff countdown's last seconds pulse: the Shared page's setting (reminderPulse: on, 25 s by default).
+local function PulseSeconds()
+  if not P:Get("reminderPulse.enabled") then return 0 end
+  return P:Get("reminderPulse.seconds") or 25
+end
 local YELLOW = { 1, 0.82, 0 }
 
 -- A reminder can share another's settings (settingKey), e.g. Demon Skin uses Demon Armor's.
@@ -77,6 +85,16 @@ end
 local lastChoice = {}  -- reminder key -> choice key (this session only)
 
 local function Chosen(reminder)
+  -- A module may decide instead (suggest(): a choice key, or nil for the default): the Paladin's aura in a group.
+  if reminder.suggest then
+    local wanted = reminder.suggest()
+    for _, slot in ipairs(slots) do
+      if slot.reminder == reminder and slot.choice == wanted then return wanted end
+    end
+    for _, slot in ipairs(slots) do
+      if slot.reminder == reminder then return slot.choice end
+    end
+  end
   local last = lastChoice[reminder.key]
   for _, slot in ipairs(slots) do
     if slot.reminder == reminder and slot.choice == last then return last end
@@ -99,7 +117,7 @@ end
 function R.Build()
   if not list or P.InCombat() then return end
   local size, spacing = P:Get("iconSize"), P:Get("rowSpacing")
-  local due, parts = {}, { tostring(size), tostring(spacing) }
+  local due, parts = {}, { tostring(size), tostring(spacing), tostring(PulseSeconds()) }
   local index = 0  -- the reminder's place in the row (a reminder's choices share one)
   for _, reminder in ipairs(list) do
     if Enabled(reminder) then
@@ -153,55 +171,137 @@ function R.Build()
       local icon
       local key = "procable_reminder_" .. entry.reminder.key .. (entry.choice and ("_" .. entry.choice) or "")
       local iconID = entry.buff.nameIDs[1]
+      -- ownOnly: only your own cast of the buff counts (a Paladin's aura: another Paladin's on you doesn't).
+      local filter = entry.reminder.ownOnly and "HELPFUL|PLAYER" or "HELPFUL"
       local container, clip = P.Auras.AddMissingIcon("player", frame, key,
-        "HELPFUL", entry.ids, size, MARGIN, function(c) icon = DrawIcon(c, frame, iconID) end)
+        filter, entry.ids, size, MARGIN, function(c) icon = DrawIcon(c, frame, iconID) end)
       built[#built + 1] = { container = container, clip = clip }
-      local warnKey = key .. "_warn"
+      local warnKey, pulseKey = key .. "_warn", key .. "_pulse"
       if entry.warn > 0 then
         local warning = P.Auras.NewContainer("player", frame)
         if warning then
-          P.Auras.AddCountdownSlot(warning, warnKey, "HELPFUL",
-            entry.ids, frame, size, entry.warn, P.SpellIcon(iconID) or 134400,
-            YELLOW[1], YELLOW[2], YELLOW[3])
+          -- The last seconds pulse (2026-11-28, the author: class buffs lasting over 4 minutes; `short` reminders
+          -- such as Ice Barrier never do). Two of the game's countdowns on the same spot: the normal one down to the
+          -- pulse's start, the pulsing one below; the game picks which shows from the real time left.
+          local pulse = (not entry.reminder.short) and math.min(PulseSeconds(), entry.warn) or 0
+          local texture = P.SpellIcon(iconID) or 134400
+          if entry.warn > pulse then
+            P.Auras.AddCountdownSlot(warning, warnKey, filter, entry.ids, frame, size, entry.warn, texture,
+              YELLOW[1], YELLOW[2], YELLOW[3], { from = pulse })
+          end
+          if pulse > 0 then
+            P.Auras.AddCountdownSlot(warning, pulseKey, filter, entry.ids, frame, size, pulse, texture,
+              YELLOW[1], YELLOW[2], YELLOW[3], { pulse = true })
+          end
           built[#built + 1] = { container = warning }
         end
       end
       -- Everything after `castNames` is for the debug companion (where each part really is).
       slots[#slots + 1] = { reminder = entry.reminder, frame = frame, choice = entry.choice,
         castNames = entry.castNames, ids = entry.ids, warn = entry.warn, container = container, clip = clip,
-        icon = icon, warnKey = warnKey, debugKey = entry.reminder.key .. (entry.choice and (":" .. entry.choice) or "") }
+        icon = icon, warnKeys = { warnKey, pulseKey },
+        debugKey = entry.reminder.key .. (entry.choice and (":" .. entry.choice) or "") }
     end
     for i = #due + 1, #frames do frames[i]:Hide() end
   end
   R.Update()
 end
 
+-- At a campfire (2026-11-28, the author: really at it, not just nearby): Forever's "Welcoming Campfire" buff
+-- (1229739; 1289723 the crafting campfire's), "camp benefits after 60 sec spent sitting near the campfire", which
+-- the campfire gives within 20 yards (its area effect, radius index 9 = 20 yd; the game client's tables via
+-- wago.tools wowf). Not "Campfire Nearby" (1283391: 100 yards, "smoke ... from somewhere nearby"), nor the hour-long
+-- "Camp Benefits" (1229741) that stays after you leave. Read out of combat only (your buffs are hidden in combat);
+-- the last answer stays meanwhile.
+local AT_CAMPFIRE = { [1229739] = true, [1289723] = true }
+local campfire = false
+
+local function NearCampfire()
+  if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return false end
+  for i = 1, 40 do
+    local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+    if not ok or aura == nil then break end
+    if not P.IsSecret(aura.spellId) and AT_CAMPFIRE[aura.spellId] then return true end
+  end
+  return false
+end
+
+-- A rest area: a city or inn (the game's resting), or a campfire.
 local function Resting()
+  if campfire then return true end
   if not IsResting then return false end
   local ok, resting = pcall(IsResting)
   return ok and not P.IsSecret(resting) and resting == true
 end
 
+-- Combat reminders: our own flag from the fight events (InCombatLockdown isn't true yet while
+-- PLAYER_REGEN_DISABLED runs), and when the last fight ended.
+local fighting, fightEnded = false, nil
+
+local function InCombatWindow(reminder)
+  if fighting then return true end
+  return reminder.afterCombat ~= nil and fightEnded ~= nil and GetTime() - fightEnded < reminder.afterCombat
+end
+
 -- Which slots show (our own frames' opacity: fine in combat). The buff itself is left to the game.
 function R.Update()
   if not list then return end
-  local hidden = P:Get("reminders.hideResting") and Resting()
+  local resting = P:Get("reminders.hideResting") and Resting()
   for _, slot in ipairs(slots) do
     local reminder = slot.reminder
-    local show = not hidden
+    local show, hiddenBy = true, nil
+    if reminder.combat then
+      if not InCombatWindow(reminder) then show, hiddenBy = false, "not in combat" end
+    elseif resting and not fighting then
+      -- Combat beats rest areas and campfires (the author, 2026-11-28: a world boss pulled into Stormwind, a tiger
+      -- dragged to your campfire): in a fight every reminder counts.
+      show, hiddenBy = false, "rest area"
+    end
+    -- hiddenBy: why the slot is hidden, for the debug companion ("rest area", "not in combat", "condition", ...).
+    slot.hiddenBy = hiddenBy
     if reminder.condition then
       local answer = reminder.condition()
       if answer ~= nil then lastCondition[reminder.key] = answer end
-      show = show and lastCondition[reminder.key] == true
+      if lastCondition[reminder.key] ~= true then
+        show = false
+        slot.hiddenBy = slot.hiddenBy or "condition"
+      end
     end
-    if slot.choice then show = show and Chosen(reminder) == slot.choice end
+    if slot.choice and Chosen(reminder) ~= slot.choice then
+      show = false
+      slot.hiddenBy = slot.hiddenBy or "not chosen"
+    end
     slot.frame:SetAlpha(show and 1 or 0)
   end
 end
 
--- For the debug companion: the built slots (see R.Build).
+-- The slot frame of a reminder (its first choice's), for a module's own widget in the same place; and the choices
+-- you know (in the list's order).
+function R.SlotFrame(key)
+  for _, slot in ipairs(slots) do
+    if slot.reminder.key == key then return slot.frame end
+  end
+end
+
+function R.KnownChoices(key)
+  local out = {}
+  for _, slot in ipairs(slots) do
+    if slot.reminder.key == key and slot.choice then out[#out + 1] = slot.choice end
+  end
+  return out
+end
+
+function R.Resting()
+  return Resting()
+end
+
+-- For the debug companion: the built slots (see R.Build), and whether you're at a campfire.
 function R.DebugSlots()
   return slots
+end
+
+function R.AtCampfire()
+  return campfire
 end
 
 -- Called by a class module once, at login. `reserved`: how many slots at the start of the situational area the
@@ -212,10 +312,34 @@ function R.Register(class, reminders, reserved)
   P:On("PLAYER_ENTERING_WORLD", R.Update)
   P:On("PLAYER_UPDATE_RESTING", R.Update)
   P:On("UPDATE_SHAPESHIFT_FORM", R.Update)
-  -- Conditions about the fight (a Hunter's aspect: only with an enemy to fight).
+  -- Conditions about the fight (a Hunter's aspect: only with an enemy to fight; combat reminders).
   P:On("PLAYER_TARGET_CHANGED", R.Update)
-  P:On("PLAYER_REGEN_DISABLED", R.Update)
-  P:On("PLAYER_REGEN_ENABLED", R.Update)
+  P:On("PLAYER_REGEN_DISABLED", function()
+    fighting = true
+    R.Update()
+  end)
+  P:On("PLAYER_REGEN_ENABLED", function()
+    fighting, fightEnded = false, GetTime()
+    R.Update()
+    -- Hide each combat reminder again when its time after the fight is up (unless a new fight started).
+    local ended = fightEnded
+    for _, reminder in ipairs(list or {}) do
+      if reminder.combat and reminder.afterCombat then
+        C_Timer.After(reminder.afterCombat + 0.05, function()
+          if fightEnded == ended and not fighting then R.Update() end
+        end)
+      end
+    end
+  end)
+  -- Campfires count as rest areas (2026-11-28, the author): your buffs are readable out of combat only.
+  P:OnUnit("UNIT_AURA", "player", function()
+    if P.InCombat() then return end
+    local near = NearCampfire()
+    if near ~= campfire then
+      campfire = near
+      R.Update()
+    end
+  end)
   -- Choices: your cast of one makes it the suggested one (casts stay readable in combat).
   P:OnUnit("UNIT_SPELLCAST_SUCCEEDED", "player", function(_, _, _, spellID)
     if P.IsSecret(spellID) then return end

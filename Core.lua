@@ -48,7 +48,7 @@ end
 
 ---------------------------------------------------------------------------
 -- Debug data: the companion addon Procable_Debug (same zip, loaded on demand) collects it into its own saved file
--- when "Collect debug data" is on (General page). It sets P.debugSink when it loads; until then P:Debug does
+-- when "Collect debug data" is on (Debug page). It sets P.debugSink when it loads; until then P:Debug does
 -- nothing, so without it Procable pays nothing.
 ---------------------------------------------------------------------------
 

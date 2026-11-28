@@ -82,12 +82,17 @@ local function NewLayout(frame, refresh, x, y, width)
 
   -- A checkbox the size Leatrix Plus uses (24, label 20 from the box's left edge, rows 20 apart; Blizzard's
   -- default for this template is 32). The label is part of the clickable area. `column`: put it on the previous
-  -- checkbox's line, that far to the right (e.g. "From others" beside each spell).
-  function L:Check(label, tooltip, get, set, column)
+  -- checkbox's line, that far to the right (e.g. "From others" beside each spell); with `newRow`, on a new line of
+  -- its own at that column (a second column longer than the first).
+  function L:Check(label, tooltip, get, set, column, newRow)
     self:EndRow()
     local box = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
     box:SetSize(CHECK_SIZE, CHECK_SIZE)
     if column then
+      if newRow then
+        self.checkY = self.y + 2
+        self.y = self.y - CHECK_STEP
+      end
       box:SetPoint("TOPLEFT", self.x + column, self.checkY)
     else
       self.checkY = self.y + 2
@@ -433,7 +438,9 @@ pages[#pages + 1] = { title = "General", build = function(L)
     .. "show either way.", function() return P:Get("swipe") end,
     function(on) P:Set("swipe", on); Rebuild() end)
   L:Heading("Reminders")
-  L:Check("Hide in rest areas", "No missing-buff reminders while you're resting: in a city or an inn.",
+  L:Check("Hide in rest areas", "No missing-buff reminders while you're resting: in a city or an inn, or at a "
+    .. "campfire. In combat they always show (a boss pulled into a city, a tiger dragged to your campfire). "
+    .. "In-combat reminders (Ice Barrier, Inner Fire, Shadowform) don't depend on this.",
     function() return P:Get("reminders.hideResting") end,
     function(on) P:Set("reminders.hideResting", on); P.Reminders.Update() end)
   -- Enemy nameplates (decided 2026-11-27): crowd control on enemies you don't target can only be followed through
@@ -465,28 +472,6 @@ pages[#pages + 1] = { title = "General", build = function(L)
     end)
   L:Text("Only enemies in view have nameplates; one behind the camera has none at any distance, so its crowd "
     .. "control can't be followed until you look at it again.", "GameFontDisableSmall")
-  -- Debug data (2026-11-27): the companion addon Procable_Debug (same zip) collects data that helps improve
-  -- Procable into its own saved file; loaded only while this is on.
-  -- Power Word: Shield on you, every class (Shield.lua, 2026-11-27): the setting each class page's "Default" follows.
-  L:Heading(P.SpellName(17) or "Power Word: Shield")
-  L:Text("An arc beside your character that drains as a Priest's shield on you absorbs damage. Each class page "
-    .. "can follow this, always or never show it, or show it only in chosen specs or forms.", "GameFontDisableSmall")
-  L:Check("Show it (every class on Default)", nil, function() return P:Get("shieldArc.enabled") end,
-    function(on) P:Set("shieldArc.enabled", on); P:BuildClass() end)
-  L:ArcLook("shieldArc")
-  L:Heading("Debug data")
-  L:Text("Collects what helps improve Procable (errors, your casts, what the crowd control displays did, what's "
-    .. "really on you and your target out of combat, Procable's cost per fight) into its own file, Procable_Debug.lua "
-    .. "in your SavedVariables, written on /reload or logout. Off: nothing is loaded or collected.",
-    "GameFontDisableSmall")
-  L:Check("Collect debug data", nil, function() return P:GetGlobal("debug.collect") end, function(on)
-    P:SetGlobal("debug.collect", on)
-    if on then P:LoadDebug() end
-  end)
-  L:Button("Clear debug data", "Empties the debug file (takes effect at the next /reload or logout).", function()
-    if P.DebugClear then P.DebugClear() end
-  end)
-  L:EndRow()
   L:Heading("Other")
   L:Check("Minimap button", nil, function() return not P:GetGlobal("minimap.hide") end,
     function(on) P:SetGlobal("minimap.hide", not on); if P.UpdateMinimapButton then P:UpdateMinimapButton() end end)
@@ -536,9 +521,23 @@ end, build = function(L)
     module:OptionsPage(L)
     if P.CrowdControl then P.CrowdControl.Options(L, P.classFile) end
   else
-    L:Text("No ready-made setup for your class yet. Procable starts with Paladin, Warlock, Druid, Priest and "
-      .. "Hunter; Mage comes next.", "GameFontHighlight")
+    L:Text("No ready-made setup for your class yet. Procable has Paladin, Warlock, Druid, Priest, Hunter and an "
+      .. "incomplete Mage so far.", "GameFontHighlight")
   end
+end }
+
+-- Shared (2026-11-28, the author): what every class can have, in one place (Power Word: Shield on you, Shield.lua).
+pages[#pages + 1] = { title = "Shared", build = function(L)
+  -- Buff reminders (2026-11-28, the author): the rebuff countdown of long class buffs pulses in its last seconds.
+  L:Heading("Buff reminders")
+  L:Check("Pulse long buff reminders (over 4 minutes)", "In its last seconds, the rebuff countdown of a class buff "
+    .. "that lasts over 4 minutes (Fortitude, Mark of the Wild, a blessing, Demon Armor, ...) fades in and out. "
+    .. "Never for short buffs like Ice Barrier, nor for Paladin seals.",
+    function() return P:Get("reminderPulse.enabled") end,
+    function(on) P:Set("reminderPulse.enabled", on); P:BuildClass() end)
+  L:Slider("Pulse for the last (seconds)", 5, 60, 1, function() return P:Get("reminderPulse.seconds") end,
+    function(v) P:Set("reminderPulse.seconds", v); P:BuildClass() end)
+  P.Shield.Options(L, P.classFile)
 end }
 
 pages[#pages + 1] = { title = "Profiles", build = function(L)
@@ -569,6 +568,24 @@ pages[#pages + 1] = { title = "Reset", build = function(L)
   end)
   L:EndRow()
   L:Text("Coming with the Cooldown Manager setup: undoing it here.", "GameFontDisableSmall")
+end }
+
+-- Debug data (2026-11-27; its own page, last and set apart, 2026-11-28, the author): the companion addon
+-- Procable_Debug (same zip) collects data that helps improve Procable into its own saved file; loaded only while on.
+pages[#pages + 1] = { title = "Debug", separated = true, build = function(L)
+  L:Heading("Debug data")
+  L:Text("Collects what helps improve Procable (errors, your casts, what the crowd control displays did, what's "
+    .. "really on you and your target out of combat, where the reminders' icons are, Procable's cost per fight) into "
+    .. "its own file, Procable_Debug.lua in your SavedVariables, written on /reload or logout. Off: nothing is loaded "
+    .. "or collected.", "GameFontDisableSmall")
+  L:Check("Collect debug data", nil, function() return P:GetGlobal("debug.collect") end, function(on)
+    P:SetGlobal("debug.collect", on)
+    if on then P:LoadDebug() end
+  end)
+  L:Button("Clear debug data", "Empties the debug file (takes effect at the next /reload or logout).", function()
+    if P.DebugClear then P.DebugClear() end
+  end)
+  L:EndRow()
 end }
 
 local function PageTitle(page)
@@ -649,10 +666,20 @@ local function CreateWindow()
   end
 
   window.entries = {}
+  local navY = -8
   for i, page in ipairs(pages) do
+    -- A page set apart (Debug): a gap and a line above it.
+    if page.separated then
+      navY = navY - 12
+      local line = Solid(nav, "ARTWORK", COLOR_LINE)
+      line:SetHeight(1)
+      line:SetPoint("TOPLEFT", 10, navY + 6)
+      line:SetPoint("TOPRIGHT", -10, navY + 6)
+    end
     local button = CreateFrame("Button", nil, nav)
     button:SetSize(NAV_WIDTH, 28)
-    button:SetPoint("TOPLEFT", 0, -8 - (i - 1) * 30)
+    button:SetPoint("TOPLEFT", 0, navY)
+    navY = navY - 30
     local highlight = button:CreateTexture(nil, "HIGHLIGHT")
     highlight:SetAllPoints()
     highlight:SetColorTexture(1, 1, 1, 0.06)

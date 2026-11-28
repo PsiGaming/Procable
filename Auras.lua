@@ -73,17 +73,26 @@ end
 -- The icon (as inline texture markup) with the time left below it, only below `window` seconds: seconds under a
 -- minute, whole minutes (rounded up: "3m") above, with the game dividing by 60 itself (a "components" rule,
 -- NumericRuleFormatterSharedDocumentation.lua).
-function A.CountdownFormatter(icon, size, window)
-  local key = "c" .. tostring(icon) .. ":" .. size .. ":" .. window
+-- `from` (optional): nothing below it either (the last seconds belong to a pulsing countdown, see Reminders.lua).
+function A.CountdownFormatter(icon, size, window, from)
+  from = from or 0
+  local key = "c" .. tostring(icon) .. ":" .. size .. ":" .. window .. ":" .. from
   if formatterCache[key] == nil then
     local markup = "|T" .. tostring(icon) .. ":" .. size .. ":" .. size .. "|t\n"
-    local points = {
-      { threshold = 0, format = "" },
-      { threshold = 0.05, step = 1, rounding = RoundUp(), format = markup .. "%.0f" },
-    }
-    if window > 60 then
-      points[#points + 1] = { threshold = 60, format = markup .. "%.0fm",
-        components = { { div = 60, step = 1, rounding = RoundUp() } } }
+    local seconds = { step = 1, rounding = RoundUp(), format = markup .. "%.0f" }
+    local minutes = { format = markup .. "%.0fm", components = { { div = 60, step = 1, rounding = RoundUp() } } }
+    local start = from > 0 and from or 0.05
+    local points = { { threshold = 0, format = "" } }
+    if start < 60 then
+      seconds.threshold = start
+      points[#points + 1] = seconds
+      if window > 60 then
+        minutes.threshold = 60
+        points[#points + 1] = minutes
+      end
+    else
+      minutes.threshold = start
+      points[#points + 1] = minutes
     end
     points[#points + 1] = { threshold = window, format = "" }
     formatterCache[key] = RuleFormatter(points) or false
@@ -184,9 +193,28 @@ function A.AddIconSlot(container, key, filter, idSet, holder, size)
 end
 
 -- A countdown slot: nothing until the last `window` seconds, then `icon` with the seconds left in r, g, b.
+-- opts (optional): from = nothing below these seconds either; pulse = true: the text fades in and out on a loop
+-- (an animation set up out of combat keeps playing in combat; MageProcs' Polymorph "Zzz" do the same on Forever).
 -- A.countdownParts[key] = { button, text }: for the debug companion (where the game really draws them).
 A.countdownParts = {}
-function A.AddCountdownSlot(container, key, filter, idSet, holder, size, window, icon, r, g, b)
+local PULSE_LOW, PULSE_TIME = 0.25, 0.5  -- the pulse's lowest opacity and half a pulse, in seconds
+
+local function Pulse(region)
+  if not region.CreateAnimationGroup then return end
+  local ok, group = pcall(region.CreateAnimationGroup, region)
+  if not ok or not group then return end
+  group:SetLooping("BOUNCE")
+  local fade = group:CreateAnimation("Alpha")
+  fade:SetFromAlpha(1)
+  fade:SetToAlpha(PULSE_LOW)
+  fade:SetDuration(PULSE_TIME)
+  fade:SetSmoothing("IN_OUT")
+  group:Play()
+end
+A.Pulse = Pulse  -- also for the Paladin's overlapping-aura warning
+
+function A.AddCountdownSlot(container, key, filter, idSet, holder, size, window, icon, r, g, b, opts)
+  opts = opts or {}
   local ok, button = pcall(container.AddAuraSlot, container, key, filter, {
     initializeFrame = function(btn)
       P:Call("countdown slot " .. key, function()
@@ -199,7 +227,8 @@ function A.AddCountdownSlot(container, key, filter, idSet, holder, size, window,
         text:SetPoint("TOP", btn, "TOP", 0, 0)
         text:SetJustifyH("CENTER")
         A.countdownParts[key] = { button = btn, text = text }
-        local options = { textFormatter = A.CountdownFormatter(icon, size, window) }
+        if opts.pulse then pcall(Pulse, text) end  -- never at the cost of the countdown itself
+        local options = { textFormatter = A.CountdownFormatter(icon, size, window, opts.from) }
         local curve = A.SolidColor(r, g, b)
         if curve then options.textColor = { curve = curve, property = RemainingProperty() } end
         if options.textFormatter then pcall(btn.SetDurationText, btn, text, options) end

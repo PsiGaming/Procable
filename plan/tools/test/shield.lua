@@ -3,7 +3,7 @@
 local P = NS
 local function fire(event, ...) for _, f in ipairs(REGISTERED) do if rawget(f, "events")[event] then FIRE(f, "OnEvent", event, ...) end end end
 -- Druid forms: index 1 Bear, 2 Cat (the stubs' talents: the third tree has the points)
-FORM_SPELLS = { 5487, 768 }
+FORM_SPELLS = { 5487, 768, 783 }  -- Bear, Cat, Travel
 function GetNumShapeshiftForms() return #FORM_SPELLS end
 function GetShapeshiftFormInfo(i) return 100 + i, true, true, FORM_SPELLS[i] end
 fire("ADDON_LOADED", "Procable"); fire("PLAYER_LOGIN"); fire("PLAYER_ENTERING_WORLD")
@@ -38,6 +38,40 @@ if CLASS == "DRUID" then
   FORM = 0; fire("UPDATE_SHAPESHIFT_FORM"); print("  Bear ticked, no form:", shown())
   FORM = 1; fire("UPDATE_SHAPESHIFT_FORM"); print("  Bear ticked, in Bear Form:", shown())
   FORM = 2; fire("UPDATE_SHAPESHIFT_FORM"); print("  Bear ticked, in Cat Form:", shown())
+  FORM = 3; fire("UPDATE_SHAPESHIFT_FORM"); print("  Bear ticked, Cat -> Travel (Cat's answer):", shown())
+  FORM = 1; fire("UPDATE_SHAPESHIFT_FORM"); FORM = 3; fire("UPDATE_SHAPESHIFT_FORM")
+  print("  Bear ticked, Bear -> Travel (Bear's answer):", shown())
+  P:Set("classes.DRUID.shield.forms.bear", nil); P:Set("classes.DRUID.shield.forms.none", true)
+  FORM = 0; fire("UPDATE_SHAPESHIFT_FORM"); FORM = 3; fire("UPDATE_SHAPESHIFT_FORM")
+  print("  caster ticked, caster -> Travel:", shown())
+  SlashCmdList.PROCABLE("options")
+  local labels = {}
+  for _, f in ipairs(FRAMES) do
+    if f.kind == "CheckButton" and rawget(f, "Text") then
+      local t = rawget(f, "Text").text
+      if t == "Balance" or t == "Restoration" or t == "No form (caster)" or t == "Feral Combat" or t == "bear"
+        or t == "cat" or t == "moonkin" or t == "travel" or t == "aquatic" then
+        local p = rawget(f, "point")
+        labels[#labels + 1] = t .. "@" .. tostring(p and p[2]) .. "," .. tostring(p and p[3])
+      end
+    end
+    if #labels == 7 then break end  -- the window's page (Blizzard's Options builds a second copy)
+  end
+  print("  Shared page checkboxes (label@x,y):", table.concat(labels, "  "))
+  P:Set("classes.DRUID.shield.forms.bear", true); P:Set("classes.DRUID.shield.forms.none", nil)
+  -- Thorns missing in the forms ticked (Bear only by default), the same forms and Travel rule as the shield
+  local thorns
+  for _, s in ipairs(P.Reminders.DebugSlots()) do if s.reminder.key == "thorns" then thorns = s end end
+  local function th() return (rawget(thorns.frame, "alpha") or 1) > 0 and "shown" or ("hidden (" .. tostring(thorns.hiddenBy) .. ")") end
+  FORM = 0; fire("UPDATE_SHAPESHIFT_FORM"); print("  Thorns, default, no form:", th())
+  FORM = 2; fire("UPDATE_SHAPESHIFT_FORM"); print("  Thorns, default, Cat Form:", th())
+  FORM = 3; fire("UPDATE_SHAPESHIFT_FORM"); print("  Thorns, default, Cat -> Travel:", th())
+  FORM = 0; fire("UPDATE_SHAPESHIFT_FORM"); FORM = 3; fire("UPDATE_SHAPESHIFT_FORM")
+  print("  Thorns, default, caster -> Travel:", th())
+  FORM = 1; fire("UPDATE_SHAPESHIFT_FORM"); print("  Thorns, default, Bear Form:", th())
+  P:Set("classes.DRUID.reminders.thorns.forms.bear", false)
+  FORM = 1; fire("UPDATE_SHAPESHIFT_FORM"); print("  Thorns, Bear unticked, Bear Form:", th())
+  P:Set("classes.DRUID.reminders.thorns.forms.bear", nil)
   INCOMBAT = true; FORM = 1; fire("UPDATE_SHAPESHIFT_FORM"); print("  in combat, into Bear Form:", shown()); INCOMBAT = false
 end
 -- the arc's side and look

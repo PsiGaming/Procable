@@ -179,3 +179,16 @@ if CLASS == "DRUID" then
   C_SpellBook.GetSpellBookItemInfo = saved
   fire("SPELLS_CHANGED")
 end
+
+-- The alignment grid in whole screen pixels (PixelUtil, as Dominos' grid): every line at least a pixel thick and
+-- on a pixel, also on screens where a UI unit isn't a whole number of pixels.
+local pixelCalls = { SetPoint = 0, SetWidth = 0, SetHeight = 0, min = true }
+PixelUtil = {
+  SetPoint = function(r, ...) pixelCalls.SetPoint = pixelCalls.SetPoint + 1; r:SetPoint(...) end,
+  SetWidth = function(r, w, m) pixelCalls.SetWidth = pixelCalls.SetWidth + 1; pixelCalls.min = pixelCalls.min and m == 1; r:SetWidth(w) end,
+  SetHeight = function(r, h, m) pixelCalls.SetHeight = pixelCalls.SetHeight + 1; pixelCalls.min = pixelCalls.min and m == 1; r:SetHeight(h) end,
+}
+P:SetGlobal("grid.show", true); P:SetUnlocked(true)
+print("grid in pixels: points", pixelCalls.SetPoint, "vertical lines", pixelCalls.SetWidth, "horizontal lines", pixelCalls.SetHeight, "at least 1 px:", tostring(pixelCalls.min))
+local before = pixelCalls.SetHeight; fire("UI_SCALE_CHANGED"); print("UI scale changed: grid redrawn:", tostring(pixelCalls.SetHeight > before))
+P:SetUnlocked(false); PixelUtil = nil

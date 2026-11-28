@@ -41,14 +41,16 @@ local ORDER = { "faerieFire", "demoralizingRoar", "demoralizingShout", "lacerate
   "moonfire", "insectSwarm" }
 
 local FRENZIED_REGENERATION = { 22842 }
-local BEAR_FORM = 1
+local THORNS_FORMS = "classes.DRUID.reminders.thorns.forms."
 local REMINDERS = {
   -- warn: the rebuff warning's default, seconds before the buff ends (the author's choice: Thorns about 1.5 minutes).
   { key = "markOfTheWild", nameIDs = { 1126 }, alsoNameIDs = { 21849 }, warn = 180 },
+  -- Thorns in the forms you tick (2026-11-28, the author; Bear, Cat and Moonkin by default, Data.lua): the same forms as
+  -- the shield's (P.Shield: no form, Bear, Cat, Moonkin; Travel / Aquatic keep the form before them).
   { key = "thorns", nameIDs = { 467 }, warn = 90, condition = function()
-    local ok, form = pcall(GetShapeshiftForm)
-    if not ok or P.IsSecret(form) then return nil end  -- unknown: Reminders keeps the last answer
-    return form == BEAR_FORM
+    local form = P.Shield.CurrentForm()
+    if form == nil then return nil end  -- unknown: Reminders keeps the last answer
+    return P:Get(THORNS_FORMS .. form) == true
   end },
 }
 
@@ -93,9 +95,14 @@ function M:OptionsPage(L)
   L:Heading("Reminders")
   P.Reminders.Options(L, "DRUID", REMINDERS, {
     markOfTheWild = (P.SpellName(1126) or "Mark of the Wild") .. " missing",
-    thorns = (P.SpellName(467) or "Thorns") .. " missing (in Bear Form)",
+    thorns = (P.SpellName(467) or "Thorns") .. " missing",
   })
-  P.Shield.Options(L, "DRUID")
+  L:Text((P.SpellName(467) or "Thorns") .. " missing shows in these forms (in Travel or Aquatic Form: as in the form "
+    .. "you came from):", "GameFontDisableSmall")
+  for _, form in ipairs(P.Shield.OfferedForms("DRUID")) do
+    L:Check(form.label, nil, function() return P:Get(THORNS_FORMS .. form.key) == true end,
+      function(on) P:Set(THORNS_FORMS .. form.key, on); P.Reminders.Update() end)
+  end
 end
 
 function M:Init()

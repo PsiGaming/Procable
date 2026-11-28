@@ -86,6 +86,9 @@ function ADVANCE(to) NOW = to; local due = {}; for i = #TIMERS, 1, -1 do local t
 function UnitName() return "Tester" end
 function GetRealmName() return "Testrealm" end
 function UnitClass() return CLASS, CLASS end
+function UnitIsUnit(a, b) return a == b end
+function IsInRaid() return false end
+function IsInGroup() return GROUPED == true end
 INCOMBAT = false
 function InCombatLockdown() return INCOMBAT end
 function strtrim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
@@ -102,7 +105,7 @@ C_StringUtil = { CreateNumericRuleFormatter = function() local f = {}; f.SetBrea
 C_CurveUtil = { CreateColorCurve = function() local c = { pts = {} }; c.SetType = function() end; c.AddPoint = function(self, x, col) self.pts[#self.pts+1] = col end; return c end }
 Enum = { NumericRuleFormatRounding = { Up = 1 }, LuaCurveType = { Step = 1 }, DurationTextBindingProperty = { RemainingDuration = 0 }, SpellBookSpellBank = { Player = 0 } }
 MinimalSliderWithSteppersMixin = { Event = { OnValueChanged = "OnValueChanged" } }
-local names = { [20154] = "Seal of Righteousness", [21084] = "Seal of Righteousness", [20375] = "Seal of Command", [20424] = "Seal of Command", [21082] = "Seal of the Crusader", [20164] = "Seal of Justice", [20165] = "Seal of Light", [20166] = "Seal of Wisdom", [1311649] = "Seal of Fury", [20271] = "Judgement", [642] = "Divine Shield", [659] = "Divine Shield", [1020] = "Divine Shield", [13874] = "Divine Protection",
+local names = { [20154] = "Seal of Righteousness", [21084] = "Seal of Righteousness", [20375] = "Seal of Command", [20424] = "Seal of Command", [21082] = "Seal of the Crusader", [20164] = "Seal of Justice", [20165] = "Seal of Light", [20166] = "Seal of Wisdom", [1311649] = "Seal of Fury", [20271] = "Judgement", [642] = "Divine Shield", [659] = "Divine Shield", [1020] = "Divine Shield", [13874] = "Divine Shield", [498] = "Divine Protection", [5573] = "Divine Protection",
   [5422] = "Lacerate", [24118] = "Lacerate", [414644] = "Lacerate", [1079] = "Rip", [9492] = "Rip", [22842] = "Frenzied Regeneration",
   [440892] = "Curse of the Elements", [1311676] = "Curse of the Elements", [348] = "Immolate", [25309] = "Immolate", [172] = "Corruption", [980] = "Curse of Agony", [18265] = "Siphon Life",
   [99] = "Demoralizing Roar", [9898] = "Demoralizing Roar", [1160] = "Demoralizing Shout", [11556] = "Demoralizing Shout", [1822] = "Rake", [1823] = "Rake", [8921] = "Moonfire", [5570] = "Insect Swarm", [1126] = "Mark of the Wild", [21849] = "Gift of the Wild", [467] = "Thorns",
@@ -119,6 +122,7 @@ local names = { [20154] = "Seal of Righteousness", [21084] = "Seal of Righteousn
   [168] = "Frost Armor", [11426] = "Ice Barrier", [118] = "Polymorph", [28271] = "Polymorph", [28272] = "Polymorph",
   [28270] = "Polymorph: Cow", [122] = "Frost Nova", [12494] = "Frostbite", [12355] = "Impact", [116] = "Frostbolt",
   [120] = "Cone of Cold", [12484] = "Chilled", [11113] = "Blast Wave",
+  [465] = "Devotion Aura", [7294] = "Retribution Aura", [19746] = "Concentration Aura",
   [13165] = "Aspect of the Hawk", [13163] = "Aspect of the Monkey", [5118] = "Aspect of the Cheetah",
   [339] = "Entangling Roots", [1062] = "Entangling Roots", [2637] = "Hibernate",
   [1499] = "Freezing Trap", [3355] = "Freezing Trap", [14308] = "Freezing Trap", [13809] = "Frost Trap", [13810] = "Frost Trap", [2974] = "Wing Clip" }
@@ -134,7 +138,7 @@ AnchorUtil = { FlowDirection = { Left = -1, Right = 1, Up = 1, Down = -1 } }
 C_Spell = { GetSpellName = function(id) return names[id] end, GetSpellTexture = function(id) return 100000 + id end }
 KNOWN = { [20154] = true, [20375] = true, [21084] = true }
 BOOKS = {
-  PALADIN = { 21084, 20375, 853, 20066, 20217, 19740, 19742 },
+  PALADIN = { 21084, 20375, 853, 20066, 20217, 19740, 19742, 465, 7294 },
   MAGE = { 1459, 6117, 7302, 168, 11426, 118, 122, 116, 120 },
   WARLOCK = { 348, 25309, 172, 980, 440892, 687, 1454, 5782, 18223 },
   DRUID = { 99, 5422, 1079, 1822, 8921, 1126, 467, 22842, 770, 339, 2637 },

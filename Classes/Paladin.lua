@@ -20,7 +20,8 @@
 -- Command's damage effect (spell 20424) has the seal's name but isn't a new seal (Pally Seal Cooldowns'
 -- PallySealCooldowns.lua says the same and skips it), so it doesn't restart the timer.
 --
--- DIVINE SHIELD: Divine Shield and Divine Protection (every rank; IDs from the author's TellMeWhen Paladin profile)
+-- DIVINE SHIELD: Divine Shield and Divine Protection (every rank; IDs from the author's TellMeWhen Paladin profile
+-- and, for Divine Protection, Forever's tables)
 -- shown in the situational area (its second slot, after the seal) while up.
 --
 -- Seal spell IDs: only one ID per seal is written here, to ask the game for the seal's name; the IDs of every rank
@@ -34,7 +35,9 @@ local SEALS = {  -- key -> one ID of the seal (any rank), to get its name
 }
 local SEAL_ORDER = { "command", "righteousness", "fury", "wisdom", "light", "crusader", "justice" }
 local COMMAND_DAMAGE = 20424  -- Seal of Command's damage effect: same name, not a seal cast
-local DIVINE_SHIELD = { 642, 659, 1020, 13874 }
+-- Divine Shield 642 / 659 / 1020 / 13874 and Divine Protection 498 / 5573 (Forever's tables, 2026-11-28: the
+-- TellMeWhen list had only Divine Shield's IDs, so Divine Protection never showed).
+local DIVINE_SHIELD = { 642, 659, 1020, 13874, 498, 5573 }
 
 -- TARGET AREA (P.Target): what your judged seal leaves on the target, a row that closes up like every class's,
 -- the Crusader's first (decided 2026-11-26: "seals applied to target, the main one being Seal of the Crusader";
@@ -51,6 +54,22 @@ local JUDGEMENT_LAYOUT = {
   row = { "judgementOfTheCrusader", "judgementOfLight", "judgementOfWisdom", "judgementOfJustice" },
 }
 local JUDGEMENT_ORDER = { "judgementOfTheCrusader", "judgementOfLight", "judgementOfWisdom", "judgementOfJustice" }
+-- Forever's auras (the game client's tables, wago.tools wowf), in the author's priority order (2026-11-28): the
+-- suggestion when none of yours is on, and the alternative when yours overlaps another Paladin's in your group.
+local AURAS = {
+  { key = "devotion", nameIDs = { 465, 643, 1032, 10290, 10291, 10292, 10293 } },
+  { key = "retribution", nameIDs = { 7294, 10298, 10299, 10300, 10301 } },
+  { key = "concentration", nameIDs = { 19746 } },
+  { key = "frostResistance", nameIDs = { 19888, 19897, 19898 } },
+  { key = "shadowResistance", nameIDs = { 19876, 19895, 19896 } },
+  { key = "fireResistance", nameIDs = { 19891, 19899, 19900 } },
+}
+local auraByID = {}
+for _, aura in ipairs(AURAS) do
+  for _, id in ipairs(aura.nameIDs) do auraByID[id] = aura.key end
+end
+local M = { state = {} }  -- the module (the reminders' suggest() needs it already)
+
 -- REMINDER (P.Reminders, 2026-11-27, the author): your blessing missing on you. Every Paladin prefers another, so
 -- it suggests the last one you cast this session (the Greater one counts), Blessing of Kings before any. Forever's
 -- long blessings (the game client's tables, wago.tools wowf): Kings, Might, Wisdom and their Greater versions, 60
@@ -61,12 +80,16 @@ local REMINDERS = {
     { key = "might", nameIDs = { 19740, 19834, 19835, 19836, 19837, 19838, 25291 }, alsoNameIDs = { 25782, 25916 } },
     { key = "wisdom", nameIDs = { 19742, 19850, 19852, 19853, 19854, 25290 }, alsoNameIDs = { 25894, 25918 } },
   } },
+  -- No aura of yours on (the author, 2026-11-28): in combat only; any of your auras clears it (anyChoice; another
+  -- Paladin's on you doesn't, ownOnly); the icon is the first aura in AURAS' order you know that no other Paladin in
+  -- your group runs (M:SuggestedAura), so Devotion when nobody runs one. Auras don't end, so no countdown.
+  { key = "aura", warn = 0, combat = true, ownOnly = true, anyChoice = true, choices = AURAS,
+    suggest = function() return M:SuggestedAura() end },
 }
 local DEFAULT_DURATION = 30
 local YELLOW = { 1, 0.82, 0 }
 local TREES = { "holy", "protection", "retribution" }  -- talent trees by position (PsiLab, 2026-11-23)
 
-local M = { state = {} }
 local timers = {}
 
 ---------------------------------------------------------------------------
@@ -217,6 +240,10 @@ end
 
 function M:OnCast(spellID)
   if P.IsSecret(spellID) or spellID == COMMAND_DAMAGE then return end
+  if auraByID[spellID] then
+    lastAuraCast = auraByID[spellID]
+    self:QueueGroupScan()
+  end
   local name = P.SpellName(spellID)
   if not name then return end
   local key = self:SealNames()[name]
@@ -235,6 +262,7 @@ end
 function M:Build()
   P.Target.Build(self, "PALADIN", JUDGEMENTS, JUDGEMENT_LAYOUT)
   P.Reminders.Build()
+  self:BuildOverlap()
   local area = P.areas.situational
   local size = P:Get("iconSize")
   -- The holder shows only in combat (its opacity): the countdown and the missing icon are inside it.
@@ -322,6 +350,152 @@ function M:Build()
   self:ReadSeal()
 end
 
+---------------------------------------------------------------------------
+-- Auras in a group (2026-11-28, the author): don't run the same aura as another Paladin
+---------------------------------------------------------------------------
+-- Only your own overlap counts: two other Paladins on the same aura is theirs to sort out. Read out of combat only
+-- (in combat Forever hides every aura's data, its source too); the last answer stays through the fight. Who runs what:
+-- the source of each aura buff on you and your group (an aura is on everyone in range). Your own: the aura with you
+-- as its source, else the last aura you cast this session. Not known yet: how Forever shows two Paladins' same aura
+-- (in original Vanilla only one shows on each person, the stronger), so the debug data records what was seen.
+
+local group = { own = nil, ownFrom = nil, others = {}, paladins = 0, overlap = false }
+local lastAuraCast
+local scanPending = false
+
+local function Plain(value)
+  if value == nil or P.IsSecret(value) then return nil end
+  return value
+end
+
+local function GroupUnits()
+  local units = {}
+  if IsInRaid and IsInRaid() then
+    for i = 1, 40 do units[#units + 1] = "raid" .. i end
+  elseif IsInGroup and IsInGroup() then
+    for i = 1, 4 do units[#units + 1] = "party" .. i end
+  end
+  return units
+end
+
+local function IsMe(unit)
+  local ok, me = pcall(UnitIsUnit, unit, "player")
+  return ok and me == true
+end
+
+function M:ScanGroupAuras()
+  if P.InCombat() or not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return end
+  local units, others, own, paladins = GroupUnits(), {}, nil, 0
+  local all = { "player" }
+  for _, unit in ipairs(units) do
+    local ok, exists = pcall(UnitExists, unit)
+    if ok and exists == true and not IsMe(unit) then
+      all[#all + 1] = unit
+      local okC, _, classFile = pcall(UnitClass, unit)
+      if okC and Plain(classFile) == "PALADIN" then paladins = paladins + 1 end
+    end
+  end
+  for _, unit in ipairs(all) do
+    for i = 1, 40 do
+      local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, "HELPFUL")
+      if not ok or aura == nil then break end
+      local key = auraByID[Plain(aura.spellId) or 0]
+      local source = key and Plain(aura.sourceUnit)
+      if source then
+        if IsMe(source) then
+          own = key
+        else
+          local okG, guid = pcall(UnitGUID, source)
+          guid = okG and Plain(guid)
+          if guid then
+            others[key] = others[key] or {}
+            others[key][guid] = true
+          end
+        end
+      end
+    end
+  end
+  local ownFrom = own and "buff" or nil
+  if not own and lastAuraCast then own, ownFrom = lastAuraCast, "last cast" end
+  local before = table.concat({ tostring(group.own), tostring(group.overlap), tostring(group.paladins) }, "|")
+  group.own, group.ownFrom, group.others, group.paladins = own, ownFrom, others, paladins
+  group.overlap = paladins > 0 and own ~= nil and others[own] ~= nil
+  if before ~= table.concat({ tostring(group.own), tostring(group.overlap), tostring(group.paladins) }, "|") then
+    local counts = {}
+    for key, sources in pairs(others) do
+      local n = 0
+      for _ in pairs(sources) do n = n + 1 end
+      counts[key] = n
+    end
+    -- No names or IDs: which aura is yours (and from where), how many other Paladins run each.
+    P:Debug("paladinAuras", { otherPaladins = paladins, own = own, ownFrom = ownFrom, others = counts,
+      overlap = group.overlap, suggestion = self:SuggestedAura() })
+  end
+end
+
+-- The aura to suggest: the first in AURAS' order you know that no other Paladin in your group runs.
+function M:SuggestedAura()
+  local known = {}
+  for _, key in ipairs(P.Reminders.KnownChoices("aura")) do known[key] = true end
+  for _, aura in ipairs(AURAS) do
+    if known[aura.key] and not (group.paladins > 0 and group.others[aura.key]) then return aura.key end
+  end
+  for _, aura in ipairs(AURAS) do
+    if known[aura.key] then return aura.key end
+  end
+end
+
+-- The warning: in a group, your aura is also another Paladin's. In the aura reminder's slot (that one is hidden
+-- while your aura is up): the suggested aura's icon, pulsing, "switch" below. Our own frame: shows in and out of
+-- combat (its opacity), out of combat not in rest areas when the reminders hide there.
+function M:BuildOverlap()
+  local area = P.areas.situational
+  if not self.overlapFrame then
+    local f = CreateFrame("Frame", nil, area)
+    f.icon = f:CreateTexture(nil, "ARTWORK")
+    f.icon:SetAllPoints()
+    f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    f.text = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    f.text:SetPoint("TOP", f, "BOTTOM", 0, -2)
+    f.text:SetText("switch")
+    f.text:SetTextColor(1, 0.35, 0.3)
+    pcall(P.Auras.Pulse, f.icon)
+    f:SetAlpha(0)
+    self.overlapFrame = f
+  end
+  local slot = P.Reminders.SlotFrame("aura")
+  self.overlapFrame:ClearAllPoints()
+  if slot then self.overlapFrame:SetAllPoints(slot) end
+  self:UpdateOverlap()
+end
+
+function M:UpdateOverlap()
+  local f = self.overlapFrame
+  if not f then return end
+  local show = P:Get("classes.PALADIN.auraOverlap.enabled") ~= false and group.overlap
+    and P.Reminders.SlotFrame("aura") ~= nil and (IsInGroup and IsInGroup() or false)
+  if show and not P.InCombat() and P:Get("reminders.hideResting") and P.Reminders.Resting() then show = false end
+  if show then
+    local wanted = self:SuggestedAura()
+    for _, aura in ipairs(AURAS) do
+      if aura.key == wanted then f.icon:SetTexture(P.SpellIcon(aura.nameIDs[1]) or 134400) end
+    end
+  end
+  f:SetAlpha(show and 1 or 0)
+end
+
+-- Out of combat, a moment after things change (many aura events come at once in a group).
+function M:QueueGroupScan()
+  if scanPending or P.InCombat() then return end
+  scanPending = true
+  C_Timer.After(0.5, function()
+    scanPending = false
+    M:ScanGroupAuras()
+    M:UpdateOverlap()
+    P.Reminders.Update()
+  end)
+end
+
 -- For the debug companion: the seal's parts, shaped like P.Reminders.DebugSlots' entries.
 function M:DebugSlots()
   if not self.sealContainer then return {} end
@@ -338,6 +512,12 @@ end
 
 function M:Init()
   P.Reminders.Register("PALADIN", REMINDERS, 2)  -- the seal and Divine Shield have the first two slots
+  -- Auras in a group: rescan out of combat when auras or the group change (also after a fight).
+  P:On("UNIT_AURA", function() M:QueueGroupScan() end)
+  P:On("GROUP_ROSTER_UPDATE", function() M:QueueGroupScan() end)
+  P:On("PLAYER_REGEN_ENABLED", function() M:QueueGroupScan() end)
+  P:On("PLAYER_REGEN_DISABLED", function() M:UpdateOverlap() end)
+  P:On("PLAYER_UPDATE_RESTING", function() M:UpdateOverlap() end)
   P:OnUnit("UNIT_SPELLCAST_SUCCEEDED", "player", function(_, _, _, spellID) M:OnCast(spellID) end)
   P:OnUnit("UNIT_AURA", "player", function()
     if not P.InCombat() then M:ReadSeal() end
@@ -387,13 +567,21 @@ function M:OptionsPage(L)
     .. "\"From others\" is on.", "GameFontDisableSmall")
   P.Target.Options(L, "PALADIN", JUDGEMENTS, JUDGEMENT_ORDER)
   L:Heading("Situational")
-  L:Check("Divine Shield and Divine Protection", "Shown in the situational area, next to the seal, while they're up.",
+  -- One label for both (the author, 2026-11-28: like "Demon Armor missing", which counts Demon Skin too).
+  L:Check(P.SpellName(642) or "Divine Shield", "Shown in the situational area, next to the seal, while it's up "
+    .. "(" .. (P.SpellName(498) or "Divine Protection") .. " too).",
     function() return P:Get("classes.PALADIN.divineShield.enabled") end,
     function(on) P:Set("classes.PALADIN.divineShield.enabled", on); P:BuildClass() end)
   L:Heading("Reminders")
   P.Reminders.Options(L, "PALADIN", REMINDERS, { blessing = "Blessing missing (the last one you cast; "
-    .. (P.SpellName(20217) or "Blessing of Kings") .. " to start)" })
-  P.Shield.Options(L, "PALADIN")
+    .. (P.SpellName(20217) or "Blessing of Kings") .. " to start)",
+    aura = "No aura (in combat; suggests the first free one: Devotion, Retribution, Concentration, Frost, "
+      .. "Shadow, Fire)" })
+  L:Check("Same aura as another Paladin in your group", "Your aura is also another Paladin's in your group: its "
+    .. "icon shows the first aura in the order above that no other Paladin runs, pulsing, with \"switch\". Seen out "
+    .. "of combat (Forever hides who cast an aura in combat); the last answer stays through a fight.",
+    function() return P:Get("classes.PALADIN.auraOverlap.enabled") ~= false end,
+    function(on) P:Set("classes.PALADIN.auraOverlap.enabled", on); M:UpdateOverlap() end)
 end
 
 M.title = "Paladin"

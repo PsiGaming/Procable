@@ -41,10 +41,14 @@ P.profileDefaults = {
       seal = { enabled = true, threshold = 4, sound = true, refreshSound = "default", missingSound = "default",
         holySeal = "wisdom" },
       divineShield = { enabled = true },
+      auraOverlap = { enabled = true },  -- same aura as another Paladin in your group (2026-11-28)
     },
     -- Target spells (classes.<CLASS>.target.<key>) and reminders (classes.<CLASS>.reminders.<key>) default to on
     -- and "yours only" in code (Target.lua, Reminders.lua); a spell can default to "anyone's" (Curse of the Elements).
-    DRUID = { frenziedRegeneration = { enabled = true } },
+    -- Thorns missing: in every form but caster by default (the author, 2026-11-28; was Bear Form only); per form on
+    -- the Druid page.
+    DRUID = { frenziedRegeneration = { enabled = true },
+      reminders = { thorns = { forms = { bear = true, cat = true, moonkin = true } } } },
     -- Inner Fire's charges (the author's count: 20, unconfirmed for Forever) on the left arc, orange-yellow (the
     -- author's choice, 2026-11-27). Power Word: Shield is every class's (shieldArc below, Shield.lua).
     PRIEST = { innerFireReticle = { enabled = true, maxCharges = 20, color = { 1, 0.65, 0.15 }, alpha = 0.95 } },
@@ -56,6 +60,9 @@ P.profileDefaults = {
   -- Power Word: Shield on you, every class (Shield.lua): on by default, light yellow (the author's choices,
   -- 2026-11-27); each class page can follow this, always / never show it, or pick specs and forms.
   shieldArc = { enabled = true, color = { 1, 0.95, 0.6 }, alpha = 0.95 },
+  -- The rebuff countdown of long class buffs (over 4 minutes) pulses in its last seconds (the author, 2026-11-28:
+  -- on, 25 s; Shared page, 5-60 s).
+  reminderPulse = { enabled = true, seconds = 25 },
 }
 
 P.globalDefaults = {
