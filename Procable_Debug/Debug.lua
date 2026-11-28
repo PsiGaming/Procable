@@ -286,7 +286,7 @@ end
 
 local function LayoutSnapshot(slot, why)
   local expires = BuffExpires(slot)
-  Add("layout", { what = slot.reminder.key, why = why, warn = slot.warn,
+  Add("layout", { what = slot.debugKey or slot.reminder.key, why = why, warn = slot.warn,
     buffLeft = type(expires) == "number" and Num(expires - GetTime()) or (expires or "missing"),
     slotAlpha = Get(slot.frame, "GetAlpha"), slot = Rect(slot.frame), missingIcon = Rect(slot.icon),
     missingClip = Rect(slot.clip), missingDisplay = Rect(slot.container), countdown = Countdowns(slot) })
@@ -296,7 +296,7 @@ local layoutState, layoutToken = {}, {}
 local function CheckLayout()
   if InCombatLockdown() then return end
   for _, slot in ipairs(LayoutSlots()) do
-    local key = slot.reminder.key
+    local key = slot.debugKey or slot.reminder.key
     local expires = BuffExpires(slot)
     local state = type(expires) == "number" and ("up:" .. math.floor(expires)) or tostring(expires or "missing")
     if state ~= layoutState[key] then

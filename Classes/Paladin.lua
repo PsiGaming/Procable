@@ -51,6 +51,17 @@ local JUDGEMENT_LAYOUT = {
   row = { "judgementOfTheCrusader", "judgementOfLight", "judgementOfWisdom", "judgementOfJustice" },
 }
 local JUDGEMENT_ORDER = { "judgementOfTheCrusader", "judgementOfLight", "judgementOfWisdom", "judgementOfJustice" }
+-- REMINDER (P.Reminders, 2026-11-27, the author): your blessing missing on you. Every Paladin prefers another, so
+-- it suggests the last one you cast this session (the Greater one counts), Blessing of Kings before any. Forever's
+-- long blessings (the game client's tables, wago.tools wowf): Kings, Might, Wisdom and their Greater versions, 60
+-- minutes; Salvation, Light and Sanctuary don't exist on Forever. IDs: every rank of each.
+local REMINDERS = {
+  { key = "blessing", warn = 180, choices = {
+    { key = "kings", nameIDs = { 20217 }, alsoNameIDs = { 25898 } },
+    { key = "might", nameIDs = { 19740, 19834, 19835, 19836, 19837, 19838, 25291 }, alsoNameIDs = { 25782, 25916 } },
+    { key = "wisdom", nameIDs = { 19742, 19850, 19852, 19853, 19854, 25290 }, alsoNameIDs = { 25894, 25918 } },
+  } },
+}
 local DEFAULT_DURATION = 30
 local YELLOW = { 1, 0.82, 0 }
 local TREES = { "holy", "protection", "retribution" }  -- talent trees by position (PsiLab, 2026-11-23)
@@ -223,6 +234,7 @@ end
 
 function M:Build()
   P.Target.Build(self, "PALADIN", JUDGEMENTS, JUDGEMENT_LAYOUT)
+  P.Reminders.Build()
   local area = P.areas.situational
   local size = P:Get("iconSize")
   -- The holder shows only in combat (its opacity): the countdown and the missing icon are inside it.
@@ -325,6 +337,7 @@ end
 ---------------------------------------------------------------------------
 
 function M:Init()
+  P.Reminders.Register("PALADIN", REMINDERS, 2)  -- the seal and Divine Shield have the first two slots
   P:OnUnit("UNIT_SPELLCAST_SUCCEEDED", "player", function(_, _, _, spellID) M:OnCast(spellID) end)
   P:OnUnit("UNIT_AURA", "player", function()
     if not P.InCombat() then M:ReadSeal() end
@@ -377,6 +390,9 @@ function M:OptionsPage(L)
   L:Check("Divine Shield and Divine Protection", "Shown in the situational area, next to the seal, while they're up.",
     function() return P:Get("classes.PALADIN.divineShield.enabled") end,
     function(on) P:Set("classes.PALADIN.divineShield.enabled", on); P:BuildClass() end)
+  L:Heading("Reminders")
+  P.Reminders.Options(L, "PALADIN", REMINDERS, { blessing = "Blessing missing (the last one you cast; "
+    .. (P.SpellName(20217) or "Blessing of Kings") .. " to start)" })
   P.Shield.Options(L, "PALADIN")
 end
 

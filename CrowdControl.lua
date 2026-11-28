@@ -89,6 +89,26 @@ local LISTS = {
       { key = "wingClip", nameIDs = { 2974, 14267, 14268 } },
     },
   },
+  -- Mage (2026-11-27; the module is incomplete, see Classes/Mage.lua). Polymorph is followed like Freezing Trap
+  -- (the author). Frost Nova and Frostbite are roots, so they sit with the crowd control like Entangling Roots.
+  -- Talent procs aren't spells in your spellbook: knownID is the talent (Forever has one ID per talent).
+  MAGE = {
+    cc = {
+      -- 28271 / 28272 are the Turtle and Pig versions, also named "Polymorph" on Forever.
+      { key = "polymorph", nameIDs = { 118, 12824, 12825, 12826, 28271, 28272 } },
+      { key = "polymorphCow", nameIDs = { 28270 } },
+      { key = "frostNova", nameIDs = { 122, 865, 6131, 10230 } },
+      { key = "frostbite", nameIDs = { 12494 }, knownID = 11071 },
+      { key = "impact", nameIDs = { 12355 }, knownID = 11103 },
+    },
+    slows = {
+      { key = "frostbolt", nameIDs = { 116, 205, 837, 7322, 8406, 8407, 8408, 10179, 10180, 10181, 25304 } },
+      { key = "coneOfCold", nameIDs = { 120, 8492, 10159, 10160, 10161 } },
+      -- Blizzard's slow (the Improved Blizzard talent); Frost / Ice Armor's "Chilled" on attackers has other IDs.
+      { key = "chilled", nameIDs = { 12484 }, knownID = 11185, label = "Chilled (Blizzard)" },
+      { key = "blastWave", nameIDs = { 11113, 13018, 13019, 13020, 13021 } },
+    },
+  },
 }
 local CATEGORIES = { "cc", "slows" }
 
@@ -105,7 +125,9 @@ local function Resolve(classFile, list)
   local out = {}
   for _, spell in ipairs(list or {}) do
     local name = P.Spells.Name(spell.nameIDs)
-    if name and Setting(classFile, spell.key) and (spell.pet or P.Spells.Knows(name)) then
+    local known = spell.pet or (spell.knownID and P.Spells.KnowsID(spell.knownID))
+      or (not spell.knownID and P.Spells.Knows(name))
+    if name and Setting(classFile, spell.key) and known then
       local ids = P.Spells.IDs(name, spell.nameIDs)
       if next(ids) then
         out[#out + 1] = { key = spell.key, name = name, ids = ids, onCaster = spell.onCaster }
@@ -248,7 +270,8 @@ function CC.Options(L, classFile)
     if list and #list > 0 then
       L:Heading(category == "cc" and "Crowd control" or "Slows")
       for _, spell in ipairs(list) do
-        L:Check(P.Spells.Name(spell.nameIDs) or spell.key, nil, function() return Setting(classFile, spell.key) end,
+        L:Check(spell.label or P.Spells.Name(spell.nameIDs) or spell.key, nil,
+          function() return Setting(classFile, spell.key) end,
           function(on)
             P:Set("classes." .. classFile .. ".cc." .. spell.key .. ".enabled", on)
             P:BuildClass()

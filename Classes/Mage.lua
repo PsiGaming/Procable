@@ -1,0 +1,48 @@
+-- Procable: Mage. INCOMPLETE (started 2026-11-27): reminders and crowd control only, so far; no target row, procs or
+-- arcs yet (planned: DESIGN.md §9).
+--
+-- REMINDERS (P.Reminders), the author's list: Arcane Intellect missing (Arcane Brilliance counts), your armor
+-- missing (choices: the last armor you cast this session, Mage Armor before any; Frost Armor, Ice Armor and Mage
+-- Armor are Forever's three, 30 minutes), Ice Barrier missing (a Frost talent, so only Frost Mages have it; 60 s).
+-- CROWD CONTROL (CrowdControl.lua): Polymorph, Frost Nova, Frostbite, Impact; slows: Frostbolt, Cone of Cold,
+-- Chilled (Blizzard, with Improved Blizzard), Blast Wave.
+-- IDs: the game client's tables (wago.tools, product wowf, 2026-11-27): every rank in the Mage's skill lines.
+
+local _, P = ...
+
+local REMINDERS = {
+  { key = "arcaneIntellect", nameIDs = { 1459, 1460, 1461, 10156, 10157 }, alsoNameIDs = { 23028 }, warn = 180 },
+  { key = "armor", warn = 90, choices = {
+    { key = "mageArmor", nameIDs = { 6117, 22782, 22783 } },
+    { key = "iceArmor", nameIDs = { 7302, 7320, 10219, 10220 } },
+    { key = "frostArmor", nameIDs = { 168, 7300, 7301 } },
+  } },
+  { key = "iceBarrier", nameIDs = { 11426, 13031, 13032, 13033 }, warn = 0 },
+}
+
+local M = {}
+
+function M:Build()
+  P.Reminders.Build()
+end
+
+function M:OptionsPage(L)
+  L:Text("Incomplete: a first Mage setup with reminders and crowd control. Procs, target debuffs and arcs come "
+    .. "later.", "GameFontDisableSmall")
+  L:Heading("Reminders")
+  P.Reminders.Options(L, "MAGE", REMINDERS, {
+    arcaneIntellect = (P.SpellName(1459) or "Arcane Intellect") .. " missing",
+    armor = "Armor missing (the last one you cast; " .. (P.SpellName(6117) or "Mage Armor") .. " to start)",
+    iceBarrier = (P.SpellName(11426) or "Ice Barrier") .. " missing (Frost)",
+  })
+  P.Shield.Options(L, "MAGE")
+end
+
+function M:Init()
+  P.Reminders.Register("MAGE", REMINDERS)
+  P:On("SPELLS_CHANGED", function() P:BuildClass() end)
+end
+
+M.title = "Mage (incomplete)"
+P:RegisterClass("MAGE", M)
+if P.classFile == "MAGE" then M:Init() end

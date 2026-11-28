@@ -31,6 +31,7 @@ local SPECS = {
   DRUID = { "Balance", "Feral Combat", "Restoration" },
   WARLOCK = { "Affliction", "Demonology", "Destruction" },
   HUNTER = { "Beast Mastery", "Marksmanship", "Survival" },
+  MAGE = { "Arcane", "Fire", "Frost" },  -- not yet confirmed in game
 }
 -- Forms by key: the spells that put you in them (every rank or version). "none": no form.
 local FORMS = {

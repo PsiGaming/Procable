@@ -2,7 +2,7 @@
 ## Title: Procable Debug
 ## Notes: Collects debug data for Procable into its own file while "Collect debug data" is on in Procable's General settings. Loaded only then.
 ## Author: Psipherious
-## Version: 0.1-test.07
+## Version: 0.1-test.07.1
 ## Dependencies: Procable
 ## LoadOnDemand: 1
 ## SavedVariables: ProcableDebugDB

@@ -113,6 +113,13 @@ local names = { [20154] = "Seal of Righteousness", [21084] = "Seal of Righteousn
   [8122] = "Psychic Scream", [605] = "Mind Control", [10911] = "Mind Control", [15407] = "Mind Flay",
   [15286] = "Vampiric Embrace", [15257] = "Shadow Weaving", [15258] = "Shadow Weaving", [15487] = "Silence",
   [15473] = "Shadowform", [14752] = "Divine Spirit", [27681] = "Prayer of Spirit",
+  [20217] = "Blessing of Kings", [25898] = "Greater Blessing of Kings", [19740] = "Blessing of Might",
+  [25782] = "Greater Blessing of Might", [19742] = "Blessing of Wisdom", [25894] = "Greater Blessing of Wisdom",
+  [1459] = "Arcane Intellect", [23028] = "Arcane Brilliance", [6117] = "Mage Armor", [7302] = "Ice Armor",
+  [168] = "Frost Armor", [11426] = "Ice Barrier", [118] = "Polymorph", [28271] = "Polymorph", [28272] = "Polymorph",
+  [28270] = "Polymorph: Cow", [122] = "Frost Nova", [12494] = "Frostbite", [12355] = "Impact", [116] = "Frostbolt",
+  [120] = "Cone of Cold", [12484] = "Chilled", [11113] = "Blast Wave",
+  [13165] = "Aspect of the Hawk", [13163] = "Aspect of the Monkey", [5118] = "Aspect of the Cheetah",
   [339] = "Entangling Roots", [1062] = "Entangling Roots", [2637] = "Hibernate",
   [1499] = "Freezing Trap", [3355] = "Freezing Trap", [14308] = "Freezing Trap", [13809] = "Frost Trap", [13810] = "Frost Trap", [2974] = "Wing Clip" }
 -- Forever: first and last name (UnitName returns both too); no real realm name while loading
@@ -121,15 +128,18 @@ function UnitFullName() return "Tester", LASTNAME end
 UNITS = {}  -- unit token -> { exists = bool, dead = bool }
 function UnitExists(unit) local u = UNITS[unit]; if u == nil then return unit == "player" end return u.exists end
 function UnitIsDead(unit) local u = UNITS[unit]; return u ~= nil and u.dead == true end
+function UnitCanAttack(_, unit) local u = UNITS[unit]; return u ~= nil and u.exists == true and u.enemy == true end
+function UnitAffectingCombat() return INCOMBAT end
 AnchorUtil = { FlowDirection = { Left = -1, Right = 1, Up = 1, Down = -1 } }
 C_Spell = { GetSpellName = function(id) return names[id] end, GetSpellTexture = function(id) return 100000 + id end }
 KNOWN = { [20154] = true, [20375] = true, [21084] = true }
 BOOKS = {
-  PALADIN = { 21084, 20375, 853, 20066 },
+  PALADIN = { 21084, 20375, 853, 20066, 20217, 19740, 19742 },
+  MAGE = { 1459, 6117, 7302, 168, 11426, 118, 122, 116, 120 },
   WARLOCK = { 348, 25309, 172, 980, 440892, 687, 1454, 5782, 18223 },
   DRUID = { 99, 5422, 1079, 1822, 8921, 1126, 467, 22842, 770, 339, 2637 },
   PRIEST = { 1243, 21562, 588, 589, 14914, 17, 8122, 605, 15407 },
-  HUNTER = { 1130, 5116, 13549, 1293241, 1499, 13809, 2974 },
+  HUNTER = { 1130, 5116, 13549, 1293241, 1499, 13809, 2974, 13165, 13163, 5118 },
 }
 C_SpellBook = {
   GetNumSpellBookSkillLines = function() return 1 end,

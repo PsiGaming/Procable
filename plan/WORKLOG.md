@@ -2,6 +2,14 @@
 
 What was done and released when. Newest first. The current design is in `DESIGN.md`; this file is history.
 
+## 2026-11-27: `0.1-test.07.1` published (blessing, aspect and Mage reminders, an incomplete Mage)
+
+**Released:** `v0.1-test.07.1` (GitHub pre-release; a point release after test.07, the author's choice of name). Tested with stubbed WoW functions only (new scenario `choices.lua`); **not yet seen in game** at release.
+- Reminders with choices (one of several buffs, the last one cast this session suggested; `anyChoice`: any of them up counts).
+- Hunter: no combat aspect reminder (Huntard's rules: Cheetah / Pack don't count, only in combat or with a living enemy targeted).
+- Paladin: blessing missing (Kings before any cast; Forever has only Kings, Might, Wisdom and their Greater versions).
+- Mage, **incomplete** (`Classes/Mage.lua`): reminders Arcane Intellect, armor (choices), Ice Barrier; crowd control Polymorph (like Freezing Trap), Frost Nova, Frostbite, Impact; slows Frostbolt, Cone of Cold, Chilled (Blizzard), Blast Wave. Crowd control spells can be talent procs (`knownID`) and have their own label.
+
 ## 2026-11-27: `0.1-test.07` published (debug data on the reminder icons, Power Word: Shield for every class, colours per arc, no Alerts area)
 
 **Released:** `v0.1-test.07` (GitHub pre-release). Tested with stubbed WoW functions only (new scenario `shield.lua`); **not yet seen in game** at release.
