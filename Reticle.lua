@@ -13,7 +13,8 @@
 --               is the amount right after your (or your pet's) cast of the shield. Limits (to confirm in game): the
 --               game gives one total for all absorb shields on you, and a shield someone else cast keeps the last
 --               top Procable knew.
--- Settings: the profile's `reticle` (distance, height, width, opacity); each class switches its arcs on or off.
+-- Settings: the profile's `reticle` (distance, height, width); each arc has its own on/off, colour and opacity
+-- (Power Word: Shield for every class: Shield.lua).
 
 local _, P = ...
 
@@ -24,13 +25,14 @@ local TEXTURE = "Interface\\AddOns\\Procable\\Media\\ReticleArc"
 local absorbArcs = {}  -- every absorb arc: { bar, castNames = { [name] = true }, pending, topSet }
 
 -- An arc on `parent` (one of the game's aura buttons), placed beside the centre anchor. side: -1 left, 1 right.
-function R.MakeArc(parent, side, color)
+-- color { r, g, b } and alpha: each arc's own settings (2026-11-27, the author: colour and opacity per arc).
+function R.MakeArc(parent, side, color, alpha)
   local gap, height, width = P:Get("reticle.gap"), P:Get("reticle.height"), P:Get("reticle.width")
   local file = TEXTURE .. (side < 0 and "Left" or "Right")
   local bar = CreateFrame("StatusBar", nil, parent)
   bar:SetOrientation("VERTICAL")
   bar:SetStatusBarTexture(file)
-  bar:SetStatusBarColor(color[1], color[2], color[3], P:Get("reticle.alpha"))
+  bar:SetStatusBarColor(color[1], color[2], color[3], alpha or 1)
   bar:SetSize(width, height)
   bar:ClearAllPoints()
   bar:SetPoint("CENTER", P.anchor, "CENTER", side * gap, 0)
@@ -62,15 +64,15 @@ function R.Clear(state)
   end
 end
 
-function R.StackArc(state, key, side, ids, filter, maxStacks, color)
+function R.StackArc(state, key, side, ids, filter, maxStacks, color, alpha)
   local container = Container(state)
   if not container then return end
   P.Auras.AddStackBarSlot(container, key, filter, ids, state.reticleHolder, maxStacks,
-    function(button) return R.MakeArc(button, side, color) end)
+    function(button) return R.MakeArc(button, side, color, alpha) end)
 end
 
 -- castNames: names of the spells whose cast puts the shield up (yours or your pet's).
-function R.AbsorbArc(state, key, side, ids, filter, color, castNames)
+function R.AbsorbArc(state, key, side, ids, filter, color, castNames, alpha)
   local container = Container(state)
   if not container then return end
   local arc = { state = state, castNames = castNames }
@@ -84,7 +86,7 @@ function R.AbsorbArc(state, key, side, ids, filter, color, castNames)
         end
         pcall(button.ClearAllPoints, button)
         pcall(button.SetAllPoints, button, state.reticleHolder)
-        arc.bar = R.MakeArc(button, side, color)
+        arc.bar = R.MakeArc(button, side, color, alpha)
         arc.bar:SetMinMaxValues(0, 1)
         arc.bar:SetValue(0)
       end)

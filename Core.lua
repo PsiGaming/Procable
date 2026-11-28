@@ -168,6 +168,7 @@ function P:BuildClass()
     local start = debugprofilestop and debugprofilestop()
     module:Build()
     if P.CrowdControl then P.CrowdControl.Build() end
+    if P.Shield then P.Shield.Build() end
     if start then P:Debug("build", { ms = debugprofilestop() - start }) end
   end)
 end

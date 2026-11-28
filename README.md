@@ -6,7 +6,7 @@ Your class's buffs, debuffs, procs and alerts in World of Warcraft: Forever, set
 
 ## What it shows (0.1-test.00)
 
-- **Paladin:** your seal. Out of combat nothing shows. In combat with no seal up, your spec's seal shows at full brightness (Retribution: Seal of Command, else Righteousness; Protection: Seal of Fury; Holy: a setting, Wisdom by default). With a seal up it vanishes, and comes back with a yellow countdown in its last seconds (4 by default). Optional sounds when the seal is about to run out and when it's missing. Judging doesn't end the seal (it lasts its full 30 seconds on Forever unless you cast another seal). On the target: the Judgements your judged seals leave, in a row that closes up (the Crusader's first). Divine Shield and Divine Protection big in the alerts area while they're up.
+- **Paladin:** your seal. Out of combat nothing shows. In combat with no seal up, your spec's seal shows at full brightness (Retribution: Seal of Command, else Righteousness; Protection: Seal of Fury; Holy: a setting, Wisdom by default). With a seal up it vanishes, and comes back with a yellow countdown in its last seconds (4 by default). Optional sounds when the seal is about to run out and when it's missing. Judging doesn't end the seal (it lasts its full 30 seconds on Forever unless you cast another seal). On the target: the Judgements your judged seals leave, in a row that closes up (the Crusader's first). Divine Shield and Divine Protection in the situational area, next to the seal, while they're up.
 - **Warlock:** on the target, in this order: Curse of the Elements (from any Warlock), then your Immolate, Corruption and Bane of Agony. Right arc: your Voidwalker's Sacrifice shield. Reminder: Demon Armor missing.
 - **Druid:** on the target, in this order: Faerie Fire (anyone's), then a row that closes up: Demoralizing Roar (or a Warrior's Demoralizing Shout: they don't stack, so they share a square; anyone's), Lacerate, Rip, Rake, Moonfire and Insect Swarm; Frenzied Regeneration while it's up. Reminders: Mark of the Wild missing (Gift of the Wild counts), Thorns missing while in Bear Form.
 - **Hunter** (basic): on the target, in this order: Hunter's Mark (from any Hunter), Serpent Sting, Viper Sting.
@@ -16,13 +16,15 @@ Your class's buffs, debuffs, procs and alerts in World of Warcraft: Forever, set
 
 **Procable Debug** comes in the same download: a small companion that collects data to help improve Procable (errors, your casts, what the crowd control displays did, Procable's cost per fight) into its own file, `Procable_Debug.lua` in your SavedVariables. It's only loaded while "Collect debug data" is ticked on the General page; off by default.
 
-Rows on the target keep their order and close up when a spell isn't up (off: every spell keeps its own fixed slot). Arcs ("reticles") sit beside your character and drain as the buff runs down; their size and distance are in the options.
+Rows on the target keep their order and close up when a spell isn't up (off: every spell keeps its own fixed slot). Arcs ("reticles") sit beside your character and drain as the buff runs down; their size and distance are in the options, and each arc has its own colour and opacity.
+
+**Power Word: Shield on any class:** a Priest's shield on you shows as an arc right of your character (left on a Warlock) that drains as it absorbs. On for every class by default (General page); each class page can follow that, always or never show it, or show it only in chosen specs or forms (e.g. only in Bear Form).
 
 Debuffs on the target are yours only, unless a spell's "From others" setting is on (Curse of the Elements has it on by default). Only spells your character knows are shown. Missing-buff reminders work in combat too (the game itself hides them while the buff is up), warn you a set time before the buff runs out (a countdown; per reminder, e.g. Thorns 1.5 minutes, Demon Armor 3 minutes), and are hidden in rest areas (cities, inns) unless you switch that off. The clock swipe over icons is off by default (General page); the seconds left always show.
 
 ## Layout
 
-Everything sits around one centre anchor (dead centre of the screen by default): the **Target** area top right of your character, the **Situational** area bottom left, the **Alerts** area off to the side. `/pro unlock` shows them as boxes you can drag (with a grid to snap to); the options have sliders and number boxes for exact positions and "reset position" for every area. The layout can't be changed in combat.
+Everything sits around one centre anchor (dead centre of the screen by default): the **Target** area top right of your character, the **Situational** area bottom left, **Crowd control** and **Slows** left of your character. `/pro unlock` shows them as boxes you can drag (with a grid to snap to); the options have sliders and number boxes for exact positions and "reset position" for every area. The layout can't be changed in combat.
 
 Profiles: every character starts on **Universal** (the same layout for every class). For a different layout on one character, copy Universal for it in the options and change the copy.
 

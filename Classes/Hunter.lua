@@ -29,6 +29,7 @@ function M:OptionsPage(L)
   L:Heading("Target")
   L:Text("A row in this order that closes up. Yours only, unless \"From others\" is on.", "GameFontDisableSmall")
   P.Target.Options(L, "HUNTER", SPELLS, ORDER)
+  P.Shield.Options(L, "HUNTER")
 end
 
 function M:Init()

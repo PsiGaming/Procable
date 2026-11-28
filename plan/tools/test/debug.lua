@@ -68,6 +68,25 @@ local lf = log.fight[#log.fight]
 print("fight: in group", lf.inGroup, "party target aura events", lf.partyTargetAuraEvents, "party target changes", lf.partyTargetChanges, "added plate IDs plain", lf.addedPlateGUID.plain)
 local saved = 0 for _, kind in pairs(ProcableDebugDB.log) do for _, e in ipairs(kind) do for _, v in pairs(e) do if v == "Creature-1" then saved = saved + 1 end end end end
 print("IDs saved in the log:", saved)
+-- layout snapshots: a followed buff (the first reminder, or the seal) with 100 s left, then gone
+local slots = P.Reminders.DebugSlots and P.Reminders.DebugSlots() or {}
+local module = P:ClassModule()
+if #slots == 0 and module.DebugSlots then slots = module:DebugSlots() end
+local slot = slots[1]
+if slot then
+  local id = next(slot.ids)
+  C_UnitAuras.GetAuraDataByIndex = function(unit, i, filter)
+    if unit == "player" and i == 1 and BUFF_UP then return { name = "Buff", spellId = id, expirationTime = GetTime() + 100 } end
+  end
+  BUFF_UP = true; fire("UNIT_AURA", "player"); ADVANCE(NOW + 1)
+  BUFF_UP = false; fire("UNIT_AURA", "player"); ADVANCE(NOW + 1)
+  for _, e in ipairs(ProcableDebugDB.log.layout or {}) do
+    print("layout:", e.what, e.why, "left", tostring(e.buffLeft), "warn", e.warn, "slot", e.slot and "rect" or "nil",
+      "missing icon", e.missingIcon and "rect" or "nil", "countdown", e.countdown and "parts" or "nil")
+  end
+else
+  print("layout: no reminder or seal slot for", CLASS)
+end
 P.DebugClear(); print("after clear: entries", count("cast") + count("error"), "info", ProcableDebugDB.info.why)
 P:SetGlobal("debug.collect", false); fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 5782)
 print("setting off again: casts logged", count("cast"))

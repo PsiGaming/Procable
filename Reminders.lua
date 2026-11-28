@@ -70,6 +70,7 @@ local function DrawIcon(clip, holder, spellID)
   icon:SetAllPoints(holder)
   icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   icon:SetTexture(P.SpellIcon(spellID) or 134400)
+  return icon
 end
 
 -- Out of combat (from the class module's Build): one slot per reminder that's on and known. Blizzard's displays
@@ -104,19 +105,23 @@ function R.Build()
       frame:ClearAllPoints()
       frame:SetPoint("LEFT", area, "LEFT", (firstSlot + i - 1) * (size + spacing), 0)
       frame:Show()
+      local icon
       local container, clip = P.Auras.AddMissingIcon("player", frame, "procable_reminder_" .. entry.reminder.key,
-        "HELPFUL", entry.ids, size, MARGIN, function(c) DrawIcon(c, frame, entry.reminder.nameIDs[1]) end)
+        "HELPFUL", entry.ids, size, MARGIN, function(c) icon = DrawIcon(c, frame, entry.reminder.nameIDs[1]) end)
       built[#built + 1] = { container = container, clip = clip }
+      local warnKey = "procable_reminder_" .. entry.reminder.key .. "_warn"
       if entry.warn > 0 then
         local warning = P.Auras.NewContainer("player", frame)
         if warning then
-          P.Auras.AddCountdownSlot(warning, "procable_reminder_" .. entry.reminder.key .. "_warn", "HELPFUL",
+          P.Auras.AddCountdownSlot(warning, warnKey, "HELPFUL",
             entry.ids, frame, size, entry.warn, P.SpellIcon(entry.reminder.nameIDs[1]) or 134400,
             YELLOW[1], YELLOW[2], YELLOW[3])
           built[#built + 1] = { container = warning }
         end
       end
-      slots[#slots + 1] = { reminder = entry.reminder, frame = frame }
+      -- Everything but `reminder` and `frame` is for the debug companion (where each part really is).
+      slots[#slots + 1] = { reminder = entry.reminder, frame = frame, ids = entry.ids, warn = entry.warn,
+        container = container, clip = clip, icon = icon, warnKey = warnKey }
     end
     for i = #due + 1, #frames do frames[i]:Hide() end
   end
@@ -143,6 +148,11 @@ function R.Update()
     end
     slot.frame:SetAlpha(show and 1 or 0)
   end
+end
+
+-- For the debug companion: the built slots (see R.Build).
+function R.DebugSlots()
+  return slots
 end
 
 -- Called by a class module once, at login. `reserved`: how many slots at the start of the situational area the

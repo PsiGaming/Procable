@@ -17,6 +17,9 @@
 --   probe    for a guessed CC countdown: when the enemy your last CC went on loses its nameplate (whether its ID and
 --            death were readable then) and when its nameplate comes back; casts of CC also say whether your
 --            target's nameplate and ID were readable
+--   layout   where each buff reminder's and the seal's parts really are on screen (its slot, the "missing" icon,
+--            the countdown's text): taken just inside the warning window, just after the buff ends, and when it's
+--            missing
 --   fight    per fight: length, nameplates added / removed (and whether added plates' IDs were readable), in a group
 --            how many aura and target events came for party members' targets, Procable's (and this addon's) cost
 --            from Blizzard's addon profiler
@@ -218,6 +221,104 @@ local function PlainGUID(unit)
   if ok and type(guid) == "string" and not P.IsSecret(guid) then return guid end
 end
 
+-- Where the reminders' and the seal's parts really are on screen. The countdown (the game's text with the icon in
+-- it) and the "missing" icon should cover the same square; logged automatically: when a buff of yours that a
+-- reminder or the seal follows is found with time left, snapshots are scheduled just inside its warning window and
+-- just after it ends; and one when it's missing. Positions are the game's screen units with each part's scale.
+local function Num(v)
+  if v == nil then return "nil" end
+  if P.IsSecret(v) then return "secret" end
+  if type(v) ~= "number" then return tostring(v) end
+  return math.floor(v * 10 + 0.5) / 10
+end
+
+local function Get(region, method)
+  if not region or not region[method] then return nil end
+  local ok, value = pcall(region[method], region)
+  if not ok then return "error" end
+  return Num(value)
+end
+
+local function Rect(region)
+  if not region then return nil end
+  local ok, l, b, w, h = pcall(region.GetRect, region)
+  if not ok then return "error" end
+  return { left = Num(l), bottom = Num(b), width = Num(w), height = Num(h), scale = Get(region, "GetEffectiveScale"),
+    visible = Get(region, "IsVisible") }
+end
+
+local function LayoutSlots()
+  local list = {}
+  if P.Reminders and P.Reminders.DebugSlots then
+    for _, s in ipairs(P.Reminders.DebugSlots() or {}) do list[#list + 1] = s end
+  end
+  local module = P.ClassModule and P:ClassModule()
+  if module and module.DebugSlots then
+    for _, s in ipairs(module:DebugSlots() or {}) do list[#list + 1] = s end
+  end
+  return list
+end
+
+local function Countdowns(slot)
+  local out = {}
+  for _, key in ipairs(slot.warnKeys or { slot.warnKey }) do
+    local parts = P.Auras.countdownParts and P.Auras.countdownParts[key]
+    if parts then
+      out[key] = { button = Rect(parts.button), text = Rect(parts.text),
+        textWidth = Get(parts.text, "GetStringWidth"), textHeight = Get(parts.text, "GetStringHeight") }
+    end
+  end
+  return next(out) and out or nil
+end
+
+-- Out of combat: the matching buff's expiration time, or nil when it's not on you.
+local function BuffExpires(slot)
+  if InCombatLockdown() or not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return "unknown" end
+  for i = 1, 40 do
+    local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+    if not ok or aura == nil then break end
+    if not P.IsSecret(aura.spellId) and slot.ids and slot.ids[aura.spellId] then
+      return (not P.IsSecret(aura.expirationTime)) and aura.expirationTime or "unknown"
+    end
+  end
+  return nil
+end
+
+local function LayoutSnapshot(slot, why)
+  local expires = BuffExpires(slot)
+  Add("layout", { what = slot.reminder.key, why = why, warn = slot.warn,
+    buffLeft = type(expires) == "number" and Num(expires - GetTime()) or (expires or "missing"),
+    slotAlpha = Get(slot.frame, "GetAlpha"), slot = Rect(slot.frame), missingIcon = Rect(slot.icon),
+    missingClip = Rect(slot.clip), missingDisplay = Rect(slot.container), countdown = Countdowns(slot) })
+end
+
+local layoutState, layoutToken = {}, {}
+local function CheckLayout()
+  if InCombatLockdown() then return end
+  for _, slot in ipairs(LayoutSlots()) do
+    local key = slot.reminder.key
+    local expires = BuffExpires(slot)
+    local state = type(expires) == "number" and ("up:" .. math.floor(expires)) or tostring(expires or "missing")
+    if state ~= layoutState[key] then
+      layoutState[key] = state
+      layoutToken[key] = (layoutToken[key] or 0) + 1
+      local token = layoutToken[key]
+      local function Later(delay, why)
+        C_Timer.After(math.max(0.5, delay), function()
+          if layoutToken[key] == token then P:Call("debug layout", LayoutSnapshot, slot, why) end
+        end)
+      end
+      if expires == nil then
+        Later(0.5, "missing")
+      elseif type(expires) == "number" then
+        local left = expires - GetTime()
+        if type(slot.warn) == "number" and slot.warn > 0 then Later(left - slot.warn + 1, "in the warning window") end
+        Later(left + 1, "just after it ended")
+      end
+    end
+  end
+end
+
 local CC_MEMORY = 60  -- seconds a CC cast is followed (longer than any CC lasts)
 local lastCC  -- { at, token, guid, away }: in memory only
 local PARTY_TARGETS = { party1target = true, party2target = true, party3target = true, party4target = true }
@@ -254,6 +355,7 @@ local handlers = {
     end
     Auras("target", "HARMFUL|PLAYER")
     Auras("player", "HELPFUL")
+    CheckLayout()
   end,
   NAME_PLATE_UNIT_ADDED = function(unit)
     if not fight then return end
@@ -276,7 +378,10 @@ local handlers = {
   PLAYER_TARGET_CHANGED = function() Auras("target", "HARMFUL|PLAYER") end,
   -- Every unit's aura events (also to count those for a party member's target, if the game sends any).
   UNIT_AURA = function(unit)
-    if unit == "target" then Auras("target", "HARMFUL|PLAYER") elseif unit == "player" then Auras("player", "HELPFUL")
+    if unit == "target" then Auras("target", "HARMFUL|PLAYER")
+    elseif unit == "player" then
+      Auras("player", "HELPFUL")
+      CheckLayout()
     elseif fight and PARTY_TARGETS[unit] then fight.partyTargetAura = fight.partyTargetAura + 1 end
   end,
   PLAYER_LOGOUT = function() Snapshot("logout") end,
@@ -301,6 +406,7 @@ local function Start()
     else frame:RegisterEvent(event) end
   end
   P:Print("collecting debug data into Procable_Debug.lua (written on /reload or logout).")
+  C_Timer.After(5, function() P:Call("debug layout", CheckLayout) end)  -- after Procable's displays are built
 end
 
 frame:RegisterEvent("ADDON_LOADED")

@@ -33,7 +33,6 @@ local ORDER = { "curseOfTheElements", "immolate", "corruption", "baneOfAgony", "
 
 -- The Voidwalker's spell: not in your spellbook (it's your pet's), so its written ranks count.
 local SACRIFICE = { 7812, 19438, 19440, 19441, 19442, 19443 }
-local PURPLE = { 0.7, 0.4, 1 }
 
 local DEMON_ARMOR, DEMON_SKIN = 706, 687
 local REMINDERS = {
@@ -49,13 +48,14 @@ function M:BuildReticle()
   local name = P.Spells.Name(SACRIFICE)
   local ids = P.Spells.IDs(name, SACRIFICE)
   local enabled = P:Get("classes.WARLOCK.sacrificeReticle.enabled")
+  local color, alpha = P:Get("classes.WARLOCK.sacrificeReticle.color"), P:Get("classes.WARLOCK.sacrificeReticle.alpha")
   local signature = table.concat({ tostring(enabled), tostring(P:Get("reticle.gap")), tostring(P:Get("reticle.height")),
-    tostring(P:Get("reticle.width")), tostring(P:Get("reticle.alpha")), P.Spells.Signature(ids) }, ";")
+    tostring(P:Get("reticle.width")), table.concat(color, ","), tostring(alpha), P.Spells.Signature(ids) }, ";")
   if signature == self.reticleSignature then return end
   self.reticleSignature = signature
   P.Reticle.Clear(self)
   if enabled and name and next(ids) then
-    P.Reticle.AbsorbArc(self, "procable_warlock_sacrifice", 1, ids, "HELPFUL|PLAYER", PURPLE, { [name] = true })
+    P.Reticle.AbsorbArc(self, "procable_warlock_sacrifice", 1, ids, "HELPFUL|PLAYER", color, { [name] = true }, alpha)
   end
 end
 
@@ -75,6 +75,8 @@ function M:OptionsPage(L)
     "Your Voidwalker's Sacrifice shield as an arc right of your character that drains as it absorbs.",
     function() return P:Get("classes.WARLOCK.sacrificeReticle.enabled") end,
     function(on) P:Set("classes.WARLOCK.sacrificeReticle.enabled", on); P:BuildClass() end)
+  L:ArcLook("classes.WARLOCK.sacrificeReticle")
+  P.Shield.Options(L, "WARLOCK")
   L:Heading("Reminders")
   P.Reminders.Options(L, "WARLOCK", { REMINDERS[1] },
     { demonArmor = (P.SpellName(DEMON_ARMOR) or "Demon Armor") .. " missing" })

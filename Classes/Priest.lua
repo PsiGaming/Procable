@@ -4,8 +4,8 @@
 -- stacks) and Holy Fire (its burn) that keeps its order and closes up. Yours only, unless a spell's "anyone's"
 -- setting is on.
 -- RETICLE (P.Reticle, 2026-11-26): left arc Inner Fire's charges (the author's count: 20, unconfirmed for Forever; a
--- setting), drained by the game itself (Blizzard's stack bar); right arc Power Word: Shield's remaining absorb,
--- yours or another Priest's.
+-- setting), drained by the game itself (Blizzard's stack bar); its colour and opacity are settings. Right arc:
+-- Power Word: Shield, every class's now (Shield.lua).
 -- REMINDERS (P.Reminders): Power Word: Fortitude missing (Prayer of Fortitude counts), Inner Fire missing,
 -- Shadowform missing (Shadow), Divine Spirit missing (Prayer of Spirit counts), each only if you know the spell.
 -- CROWD CONTROL (CrowdControl.lua): Psychic Scream, Shackle Undead, Mind Control, Chastise, Confounding Flash,
@@ -35,8 +35,6 @@ local ORDER = { "shadowWordPain", "devouringPlague", "vampiricEmbrace", "shadowW
 local LAYOUT = { row = ORDER }
 
 local INNER_FIRE = { 588 }
--- Every rank: another Priest's shield on you may be a rank you don't have.
-local POWER_WORD_SHIELD = { 17, 592, 600, 3747, 6065, 6066, 10898, 10899, 10900, 10901 }
 local REMINDERS = {
   -- warn: the rebuff warning's default, seconds before the buff ends.
   { key = "fortitude", nameIDs = { 1243 }, alsoNameIDs = { 21562 }, warn = 180 },
@@ -46,31 +44,23 @@ local REMINDERS = {
   -- Discipline talent, 60 minutes on Forever (Method: on everyone with a mana bar); Prayer of Spirit counts.
   { key = "divineSpirit", nameIDs = { 14752 }, alsoNameIDs = { 27681 }, warn = 180 },
 }
-local GOLD = { 1, 0.82, 0.25 }
-local SHIELD_BLUE = { 0.6, 0.85, 1 }
-
 local M = {}
 
+-- Power Word: Shield's arc is every class's now (Shield.lua, 2026-11-27); the Priest keeps Inner Fire's.
 function M:BuildReticle()
   local fireName = P.Spells.Name(INNER_FIRE)
   local fireIDs = P.Spells.IDs(fireName)
-  local shieldName = P.Spells.Name(POWER_WORD_SHIELD, true)
-  local shieldIDs = P.Spells.IDs(shieldName, POWER_WORD_SHIELD)
   local fireOn = P:Get("classes.PRIEST.innerFireReticle.enabled")
-  local shieldOn = P:Get("classes.PRIEST.shieldReticle.enabled")
-  local signature = table.concat({ tostring(fireOn), tostring(shieldOn),
-    tostring(P:Get("classes.PRIEST.innerFireReticle.maxCharges")), tostring(P:Get("reticle.gap")),
-    tostring(P:Get("reticle.height")), tostring(P:Get("reticle.width")), tostring(P:Get("reticle.alpha")),
-    P.Spells.Signature(fireIDs), P.Spells.Signature(shieldIDs) }, ";")
+  local color, alpha = P:Get("classes.PRIEST.innerFireReticle.color"), P:Get("classes.PRIEST.innerFireReticle.alpha")
+  local signature = table.concat({ tostring(fireOn), tostring(P:Get("classes.PRIEST.innerFireReticle.maxCharges")),
+    tostring(P:Get("reticle.gap")), tostring(P:Get("reticle.height")), tostring(P:Get("reticle.width")),
+    table.concat(color, ","), tostring(alpha), P.Spells.Signature(fireIDs) }, ";")
   if signature == self.reticleSignature then return end
   self.reticleSignature = signature
   P.Reticle.Clear(self)
   if fireOn and next(fireIDs) then
     P.Reticle.StackArc(self, "procable_priest_innerfire", -1, fireIDs, "HELPFUL|PLAYER",
-      P:Get("classes.PRIEST.innerFireReticle.maxCharges"), GOLD)
-  end
-  if shieldOn and shieldName and next(shieldIDs) then
-    P.Reticle.AbsorbArc(self, "procable_priest_shield", 1, shieldIDs, "HELPFUL", SHIELD_BLUE, { [shieldName] = true })
+      P:Get("classes.PRIEST.innerFireReticle.maxCharges"), color, alpha)
   end
 end
 
@@ -93,9 +83,8 @@ function M:OptionsPage(L)
     function(on) P:Set("classes.PRIEST.innerFireReticle.enabled", on); P:BuildClass() end)
   L:Slider("Charges when cast", 1, 40, 1, function() return P:Get("classes.PRIEST.innerFireReticle.maxCharges") end,
     function(v) P:Set("classes.PRIEST.innerFireReticle.maxCharges", v); P:BuildClass() end)
-  L:Check((P.SpellName(17) or "Power Word: Shield") .. " (right arc)", "Yours or another Priest's.",
-    function() return P:Get("classes.PRIEST.shieldReticle.enabled") end,
-    function(on) P:Set("classes.PRIEST.shieldReticle.enabled", on); P:BuildClass() end)
+  L:ArcLook("classes.PRIEST.innerFireReticle")
+  P.Shield.Options(L, "PRIEST")
   L:Heading("Reminders")
   P.Reminders.Options(L, "PRIEST", REMINDERS, {
     fortitude = (P.SpellName(1243) or "Power Word: Fortitude") .. " missing",

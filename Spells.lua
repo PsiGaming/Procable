@@ -67,6 +67,37 @@ function S.Knows(name)
   return name ~= nil and Spellbook()[name] ~= nil
 end
 
+-- Your spec: the position (1-3) of the talent tree with the most points, or nil (none spent, or unreadable).
+-- Trees by position: Forever's own order (the Paladin's in game, PsiLab 2026-11-23; every class's confirmed by the
+-- author, 2026-11-27).
+function S.SpecIndex()
+  if not (C_ClassTalents and C_ClassTalents.GetActiveConfigID and C_Traits) then return nil end
+  local configID = C_ClassTalents.GetActiveConfigID()
+  if type(configID) ~= "number" then return nil end
+  local info = C_Traits.GetConfigInfo(configID)
+  local treeID = type(info) == "table" and type(info.treeIDs) == "table" and info.treeIDs[1]
+  if type(treeID) ~= "number" then return nil end
+  local groups = C_Traits.GetGroupDisplayInfoByTreeID(treeID)
+  local byGroup, groupIDs = {}, {}
+  for _, g in ipairs(type(groups) == "table" and groups or {}) do
+    if type(g) == "table" and type(g.groupID) == "number" and type(g.orderIndex) == "number" then
+      byGroup[g.groupID] = { position = g.orderIndex + 1, points = 0 }
+      groupIDs[#groupIDs + 1] = g.groupID
+    end
+  end
+  local spent = C_Traits.GetGroupCurrencyInfo(configID, groupIDs)
+  for _, s in ipairs(type(spent) == "table" and spent or {}) do
+    local tree = type(s) == "table" and byGroup[s.traitNodeGroupID]
+    local currency = tree and type(s.currencyInfos) == "table" and s.currencyInfos[1]
+    if type(currency) == "table" and type(currency.spent) == "number" then tree.points = tree.points + currency.spent end
+  end
+  local best
+  for _, tree in pairs(byGroup) do
+    if tree.points > 0 and (not best or tree.points > best.points) then best = tree end
+  end
+  return best and best.position
+end
+
 -- Whether you know this spell ID, also a passive talent (not in the spellbook).
 function S.KnowsID(spellID)
   if not (C_SpellBook and C_SpellBook.IsSpellKnownOrInSpellBook) then return false end

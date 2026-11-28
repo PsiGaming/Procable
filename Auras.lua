@@ -184,6 +184,8 @@ function A.AddIconSlot(container, key, filter, idSet, holder, size)
 end
 
 -- A countdown slot: nothing until the last `window` seconds, then `icon` with the seconds left in r, g, b.
+-- A.countdownParts[key] = { button, text }: for the debug companion (where the game really draws them).
+A.countdownParts = {}
 function A.AddCountdownSlot(container, key, filter, idSet, holder, size, window, icon, r, g, b)
   local ok, button = pcall(container.AddAuraSlot, container, key, filter, {
     initializeFrame = function(btn)
@@ -196,6 +198,7 @@ function A.AddCountdownSlot(container, key, filter, idSet, holder, size, window,
         text:SetFont(FONT, math.max(12, size * 0.5), "OUTLINE")
         text:SetPoint("TOP", btn, "TOP", 0, 0)
         text:SetJustifyH("CENTER")
+        A.countdownParts[key] = { button = btn, text = text }
         local options = { textFormatter = A.CountdownFormatter(icon, size, window) }
         local curve = A.SolidColor(r, g, b)
         if curve then options.textColor = { curve = curve, property = RemainingProperty() } end

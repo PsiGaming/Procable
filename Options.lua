@@ -311,6 +311,53 @@ local function NewLayout(frame, refresh, x, y, width)
     return button
   end
 
+  -- Runs `fn` whenever the page re-reads the settings (e.g. to enable or dim controls).
+  function L:OnRefresh(fn)
+    refresh[#refresh + 1] = fn
+  end
+
+  -- A colour: its label, and a swatch that opens Blizzard's colour picker. get() returns { r, g, b }; set(color)
+  -- gets a new table (live while picking; Cancel puts the old colour back).
+  function L:Color(label, get, set)
+    self:EndRow()
+    local title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    title:SetPoint("TOPLEFT", self.x, self.y - 4)
+    title:SetText(label)
+    local swatch = CreateFrame("Button", nil, frame)
+    swatch:SetSize(36, 18)
+    swatch:SetPoint("TOPLEFT", self.x + LABEL_WIDTH, self.y - 1)
+    local border = swatch:CreateTexture(nil, "BACKGROUND")
+    border:SetAllPoints()
+    border:SetColorTexture(1, 1, 1, 0.5)
+    local fill = swatch:CreateTexture(nil, "ARTWORK")
+    fill:SetPoint("TOPLEFT", 1, -1)
+    fill:SetPoint("BOTTOMRIGHT", -1, 1)
+    local function Apply(r, g, b)
+      set({ r, g, b })
+      P:SyncOptions()
+    end
+    swatch:SetScript("OnClick", function()
+      local c = get()
+      ColorPickerFrame:SetupColorPickerAndShow({
+        r = c[1], g = c[2], b = c[3], hasOpacity = false,
+        swatchFunc = function() Apply(ColorPickerFrame:GetColorRGB()) end,
+        cancelFunc = function() local r, g, b = ColorPickerFrame:GetPreviousValues(); Apply(r, g, b) end,
+      })
+    end)
+    Tooltip(swatch, label, "Click to pick a colour.")
+    refresh[#refresh + 1] = function() local c = get(); fill:SetColorTexture(c[1], c[2], c[3], 1) end
+    self.y = self.y - 26
+    return swatch
+  end
+
+  -- An arc's colour and opacity, stored at <path>.color and <path>.alpha (2026-11-27: per arc).
+  function L:ArcLook(path)
+    self:Color("Colour", function() return P:Get(path .. ".color") end,
+      function(color) P:Set(path .. ".color", color); P:BuildClass() end)
+    self:Slider("Opacity", 0.1, 1, 0.05, function() return P:Get(path .. ".alpha") end,
+      function(v) P:Set(path .. ".alpha", v); P:BuildClass() end)
+  end
+
   function L:EndRow()
     if self.rowX then
       self.rowX = nil
@@ -420,6 +467,13 @@ pages[#pages + 1] = { title = "General", build = function(L)
     .. "control can't be followed until you look at it again.", "GameFontDisableSmall")
   -- Debug data (2026-11-27): the companion addon Procable_Debug (same zip) collects data that helps improve
   -- Procable into its own saved file; loaded only while this is on.
+  -- Power Word: Shield on you, every class (Shield.lua, 2026-11-27): the setting each class page's "Default" follows.
+  L:Heading(P.SpellName(17) or "Power Word: Shield")
+  L:Text("An arc beside your character that drains as a Priest's shield on you absorbs damage. Each class page "
+    .. "can follow this, always or never show it, or show it only in chosen specs or forms.", "GameFontDisableSmall")
+  L:Check("Show it (every class on Default)", nil, function() return P:Get("shieldArc.enabled") end,
+    function(on) P:Set("shieldArc.enabled", on); P:BuildClass() end)
+  L:ArcLook("shieldArc")
   L:Heading("Debug data")
   L:Text("Collects what helps improve Procable (errors, your casts, what the crowd control displays did, what's "
     .. "really on you and your target out of combat, Procable's cost per fight) into its own file, Procable_Debug.lua "
@@ -463,15 +517,14 @@ pages[#pages + 1] = { title = "Layout", build = function(L)
     L:Button("Reset position", nil, function() P:ResetAreaPosition(key) end)
   end
   L:Heading("Reticles")
-  L:Text("The arcs beside your character (each class's page says which arcs it has).", "GameFontDisableSmall")
+  L:Text("The arcs beside your character (each class's page says which arcs it has, with each arc's colour and "
+    .. "opacity).", "GameFontDisableSmall")
   L:Slider("Distance from your character", 40, 400, 1, function() return P:Get("reticle.gap") end,
     function(v) P:Set("reticle.gap", v); P:BuildClass() end)
   L:Slider("Height", 60, 400, 1, function() return P:Get("reticle.height") end,
     function(v) P:Set("reticle.height", v); P:BuildClass() end)
   L:Slider("Width", 10, 120, 1, function() return P:Get("reticle.width") end,
     function(v) P:Set("reticle.width", v); P:BuildClass() end)
-  L:Slider("Opacity", 0.1, 1, 0.05, function() return P:Get("reticle.alpha") end,
-    function(v) P:Set("reticle.alpha", v); P:BuildClass() end)
 end }
 
 pages[#pages + 1] = { title = function()

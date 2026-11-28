@@ -2,6 +2,16 @@
 
 What was done and released when. Newest first. The current design is in `DESIGN.md`; this file is history.
 
+## 2026-11-27: `0.1-test.07` published (debug data on the reminder icons, Power Word: Shield for every class, colours per arc, no Alerts area)
+
+**Released:** `v0.1-test.07` (GitHub pre-release). Tested with stubbed WoW functions only (new scenario `shield.lua`); **not yet seen in game** at release.
+- Debug companion: a `layout` entry with the real screen positions of each reminder's and the seal's parts (slot, "missing" icon and its clip, the countdown's text), taken automatically in the warning window, after the buff ends and when it's missing (Reminders and the Paladin module expose their parts for it): for the author's finding (Paladin, Druid, Warlock, Priest) that the countdown shows larger in one place and the "missing" icon smaller elsewhere, which the code doesn't explain (both are pinned to one slot; Blizzard's layout code sizes the "missing" display down to 1 pixel when the buff is gone). Leading guess, unconfirmed: the countdown's icon is part of a line of text.
+- Next, decided: once that's understood, the situational area may become a priority row growing right to left that closes up (emergencies like Divine Shield first, then reminders), possibly in a different design; open: where the seal goes (its countdown can't take part in a closing-up row).
+- Power Word: Shield for every class (`Shield.lua`, DESIGN.md §10): General "Show it" (on by default), per class Default / Always on / Always off / Custom (ticked specs or ticked forms); left on a Warlock. The Priest's own shield arc and its checkbox are replaced by it.
+- Every arc has its own colour (colour picker) and opacity; defaults: Power Word: Shield light yellow, Inner Fire orange-yellow (was gold), Sacrifice purple; the shared opacity slider on the Layout page is gone. Power Word: Shield was light blue.
+- Spec detection shared (`P.Spells.SpecIndex`, moved from the Paladin module); the talent trees' order for all five classes confirmed by the author.
+- The Alerts area is gone (its only use): Divine Shield / Divine Protection show in the situational area's second slot, next to the seal, at the normal icon size (was 1.5x in the Alerts area).
+
 ## 2026-11-27: `0.1-test.06` published (Priest checked against Forever's guides)
 
 **Released:** `v0.1-test.06` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release.

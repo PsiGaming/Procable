@@ -21,7 +21,7 @@
 -- PallySealCooldowns.lua says the same and skips it), so it doesn't restart the timer.
 --
 -- DIVINE SHIELD: Divine Shield and Divine Protection (every rank; IDs from the author's TellMeWhen Paladin profile)
--- shown big in the alerts area while up.
+-- shown in the situational area (its second slot, after the seal) while up.
 --
 -- Seal spell IDs: only one ID per seal is written here, to ask the game for the seal's name; the IDs of every rank
 -- come from the spellbook and from the seals Procable sees on the character (saved, so later fights know them).
@@ -114,31 +114,7 @@ end
 
 -- The talent tree with the most points ("holy", "protection", "retribution"), or nil.
 function M:Spec()
-  if not (C_ClassTalents and C_ClassTalents.GetActiveConfigID and C_Traits) then return nil end
-  local configID = C_ClassTalents.GetActiveConfigID()
-  if type(configID) ~= "number" then return nil end
-  local info = C_Traits.GetConfigInfo(configID)
-  local treeID = type(info) == "table" and type(info.treeIDs) == "table" and info.treeIDs[1]
-  if type(treeID) ~= "number" then return nil end
-  local groups = C_Traits.GetGroupDisplayInfoByTreeID(treeID)
-  local byGroup, groupIDs = {}, {}
-  for _, g in ipairs(type(groups) == "table" and groups or {}) do
-    if type(g) == "table" and type(g.groupID) == "number" and type(g.orderIndex) == "number" then
-      byGroup[g.groupID] = { position = g.orderIndex + 1, points = 0 }
-      groupIDs[#groupIDs + 1] = g.groupID
-    end
-  end
-  local spent = C_Traits.GetGroupCurrencyInfo(configID, groupIDs)
-  for _, s in ipairs(type(spent) == "table" and spent or {}) do
-    local tree = type(s) == "table" and byGroup[s.traitNodeGroupID]
-    local currency = tree and type(s.currencyInfos) == "table" and s.currencyInfos[1]
-    if type(currency) == "table" and type(currency.spent) == "number" then tree.points = tree.points + currency.spent end
-  end
-  local best
-  for _, tree in pairs(byGroup) do
-    if tree.points > 0 and (not best or tree.points > best.points) then best = tree end
-  end
-  return best and TREES[best.position]
+  return TREES[P.Spells.SpecIndex()]
 end
 
 -- The seal whose icon shows when none is up (the author's rules).
@@ -258,7 +234,7 @@ function M:Build()
 
   local ids = self:SealIDs()
   for key, set in pairs(ids) do P:Track("seal", key, set) end
-  P:Track("alerts", "divineShield", P.IdSet(DIVINE_SHIELD))
+  P:Track("situational", "divineShield", P.IdSet(DIVINE_SHIELD))
   local default = self:DefaultSeal(ids)
   local defaultID = next(ids[default] or {}) or SEALS[default]
   self.defaultIcon = P.SpellIcon(defaultID) or 134400
@@ -267,7 +243,8 @@ function M:Build()
   -- Blizzard's displays are only rebuilt when something they depend on changed (SPELLS_CHANGED fires often,
   -- and every rebuild creates new displays).
   local parts = { tostring(P:Get("classes.PALADIN.seal.enabled")), tostring(P:Get("classes.PALADIN.seal.threshold")),
-    tostring(P:Get("classes.PALADIN.divineShield.enabled")), tostring(size), tostring(P:Get("swipe")) }
+    tostring(P:Get("classes.PALADIN.divineShield.enabled")), tostring(size), tostring(P:Get("rowSpacing")),
+    tostring(P:Get("swipe")) }
   for _, key in ipairs(SEAL_ORDER) do
     local list = {}
     for id in pairs(ids[key] or {}) do list[#list + 1] = id end
@@ -302,6 +279,7 @@ function M:Build()
         end
       end
     end
+    self.sealAny = any
     if next(any) then
       self.missingContainer, self.missingClip = P.Auras.AddMissingIcon("player", self.holder, "procable_seal_missing",
         "HELPFUL|PLAYER", any, size, 1, function(clip)
@@ -313,24 +291,33 @@ function M:Build()
     end
   end
 
-  -- Divine Shield and Divine Protection: big, in the alerts area, while up.
+  -- Divine Shield and Divine Protection: in the situational area's second slot (after the seal) while up (the
+  -- author's choice, 2026-11-27: the Alerts area is gone).
   P.Auras.Clear(self.shieldContainer)
   self.shieldContainer = nil
   if P:Get("classes.PALADIN.divineShield.enabled") then
-    local alerts = P.areas.alerts
-    if not self.shieldHolder then self.shieldHolder = CreateFrame("Frame", nil, alerts) end
-    local big = size * 1.5
-    self.shieldHolder:SetSize(big, big)
+    if not self.shieldHolder then self.shieldHolder = CreateFrame("Frame", nil, area) end
+    self.shieldHolder:SetSize(size, size)
     self.shieldHolder:ClearAllPoints()
-    self.shieldHolder:SetPoint("CENTER", alerts, "CENTER", 0, 0)
+    self.shieldHolder:SetPoint("LEFT", area, "LEFT", size + P:Get("rowSpacing"), 0)
     self.shieldContainer = P.Auras.NewContainer("player", self.shieldHolder)
     if self.shieldContainer then
       P.Auras.AddIconSlot(self.shieldContainer, "procable_divine_shield", "HELPFUL|PLAYER", P.IdSet(DIVINE_SHIELD),
-        self.shieldHolder, big)
+        self.shieldHolder, size)
     end
   end
 
   self:ReadSeal()
+end
+
+-- For the debug companion: the seal's parts, shaped like P.Reminders.DebugSlots' entries.
+function M:DebugSlots()
+  if not self.sealContainer then return {} end
+  local warnKeys = {}
+  for _, key in ipairs(SEAL_ORDER) do warnKeys[#warnKeys + 1] = "procable_seal_" .. key end
+  return { { reminder = { key = "seal" }, frame = self.holder, ids = self.sealAny or {},
+    warn = P:Get("classes.PALADIN.seal.threshold"), container = self.missingContainer, clip = self.missingClip,
+    icon = self.missingIcon, warnKeys = warnKeys } }
 end
 
 ---------------------------------------------------------------------------
@@ -386,10 +373,11 @@ function M:OptionsPage(L)
   L:Text("What your judged seal leaves on the target: a row in this order that closes up. Yours only, unless "
     .. "\"From others\" is on.", "GameFontDisableSmall")
   P.Target.Options(L, "PALADIN", JUDGEMENTS, JUDGEMENT_ORDER)
-  L:Heading("Big alerts")
-  L:Check("Divine Shield and Divine Protection", "Shown big in the alerts area while they're up.",
+  L:Heading("Situational")
+  L:Check("Divine Shield and Divine Protection", "Shown in the situational area, next to the seal, while they're up.",
     function() return P:Get("classes.PALADIN.divineShield.enabled") end,
     function(on) P:Set("classes.PALADIN.divineShield.enabled", on); P:BuildClass() end)
+  P.Shield.Options(L, "PALADIN")
 end
 
 M.title = "Paladin"

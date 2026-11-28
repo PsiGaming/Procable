@@ -95,6 +95,7 @@ function M:OptionsPage(L)
     markOfTheWild = (P.SpellName(1126) or "Mark of the Wild") .. " missing",
     thorns = (P.SpellName(467) or "Thorns") .. " missing (in Bear Form)",
   })
+  P.Shield.Options(L, "DRUID")
 end
 
 function M:Init()

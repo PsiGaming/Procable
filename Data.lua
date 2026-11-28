@@ -23,8 +23,7 @@ P.profileDefaults = {
   anchor = { x = 0, y = 0 },
   areas = {
     target = { x = 160, y = 80, scale = 1, alpha = 1 },       -- your debuffs on the target, top right
-    situational = { x = -100, y = -50, scale = 1.4, alpha = 1 }, -- seal, always-up buffs, reminders, bottom left (decided 2026-11-27)
-    alerts = { x = -260, y = 60, scale = 1, alpha = 1 },       -- big alerts (Divine Shield), off to the side
+    situational = { x = -100, y = -50, scale = 1.4, alpha = 1 }, -- seal, Divine Shield, always-up buffs, reminders, bottom left (decided 2026-11-27)
     -- Your crowd control (bigger) and your slows (smaller, right below), mirroring the Target area on the left,
     -- both growing left from their right edges, which line up (decided 2026-11-27; to tune in game). With 40 px
     -- icons: crowd control 128 x 40 at 1.2 (right edge -83, bottom 56), slows 128 x 40 at 0.8 (right edge -83,
@@ -46,12 +45,17 @@ P.profileDefaults = {
     -- Target spells (classes.<CLASS>.target.<key>) and reminders (classes.<CLASS>.reminders.<key>) default to on
     -- and "yours only" in code (Target.lua, Reminders.lua); a spell can default to "anyone's" (Curse of the Elements).
     DRUID = { frenziedRegeneration = { enabled = true } },
-    -- Inner Fire's charges (the author's count: 20, unconfirmed for Forever) on the left arc, Power Word: Shield on the right.
-    PRIEST = { innerFireReticle = { enabled = true, maxCharges = 20 }, shieldReticle = { enabled = true } },
-    WARLOCK = { sacrificeReticle = { enabled = true } },
+    -- Inner Fire's charges (the author's count: 20, unconfirmed for Forever) on the left arc, orange-yellow (the
+    -- author's choice, 2026-11-27). Power Word: Shield is every class's (shieldArc below, Shield.lua).
+    PRIEST = { innerFireReticle = { enabled = true, maxCharges = 20, color = { 1, 0.65, 0.15 }, alpha = 0.95 } },
+    WARLOCK = { sacrificeReticle = { enabled = true, color = { 0.7, 0.4, 1 }, alpha = 0.95 } },
   },
-  -- The reticle arcs beside the character (P.Reticle): distance from the centre anchor, size, opacity.
-  reticle = { gap = 110, height = 200, width = 50, alpha = 0.95 },
+  -- The reticle arcs beside the character (P.Reticle): distance from the centre anchor, size. Each arc has its own
+  -- colour and opacity (2026-11-27).
+  reticle = { gap = 110, height = 200, width = 50 },
+  -- Power Word: Shield on you, every class (Shield.lua): on by default, light yellow (the author's choices,
+  -- 2026-11-27); each class page can follow this, always / never show it, or pick specs and forms.
+  shieldArc = { enabled = true, color = { 1, 0.95, 0.6 }, alpha = 0.95 },
 }
 
 P.globalDefaults = {

@@ -8,10 +8,10 @@
 
 local _, P = ...
 
-local AREA_KEYS = { "target", "situational", "alerts", "cc", "slows" }
+-- No Alerts area any more (2026-11-27, the author: its one use, Divine Shield, belongs in Situational).
+local AREA_KEYS = { "target", "situational", "cc", "slows" }
 P.AREA_KEYS = AREA_KEYS
-P.AREA_LABELS = { target = "Target", situational = "Situational", alerts = "Alerts", cc = "Crowd control",
-  slows = "Slows" }
+P.AREA_LABELS = { target = "Target", situational = "Situational", cc = "Crowd control", slows = "Slows" }
 local MOVER_COLOR = { 1, 0.72, 0.2 }  -- Procable's accent
 local ANCHOR_SIZE = 28
 
@@ -25,7 +25,6 @@ function P:AreaSize(key)
   local size = self:Get("iconSize")
   local spacing = self:Get("rowSpacing")
   if key == "target" then return size * 4 + spacing * 3, size end
-  if key == "alerts" then return size * 1.5, size * 1.5 end
   return size * 3 + spacing * 2, size
 end
 
