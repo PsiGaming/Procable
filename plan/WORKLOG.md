@@ -2,6 +2,12 @@
 
 What was done and released when. Newest first. The current design is in `DESIGN.md`; this file is history.
 
+## 2026-11-28: `0.1-test.10` published (seal nearest the character, shield arc in combat)
+
+**Released:** `v0.1-test.10` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release. From the author's test of test.09 (no debug file):
+- **The seal moved away from the character:** test.09 grew the Situational area left but kept the seal in its leftmost slot. Now slots fill it right to left: the seal in the slot nearest the character (always), Divine Shield next, then the reminders; the Druid's Frenzied Regeneration nearest too.
+- **The Power Word: Shield arc tracked out of combat but froze in combat** (Inner Fire's arc worked). Now read and refreshed as Shadowed Unit Frames does: the game's heal prediction calculator, on absorb and health events, plus a refresh every half second during fights (the events don't always come). A new shield in combat is known when the game assigns it to the arc's button (an invisible animation of ours it plays then). Debug: `absorbSetup` (hook taken, calculator or fallback).
+
 ## 2026-11-28: `0.1-test.09` published (fixes from the `0.1-test.08` test)
 
 **Released:** `v0.1-test.09` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release. From the author's test of test.08 (Paladin; debug file and two screenshots, 2026-11-28):

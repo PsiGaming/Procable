@@ -270,7 +270,7 @@ function M:Build()
   if not self.holder then self.holder = CreateFrame("Frame", nil, area) end
   self.holder:SetSize(size, size)
   self.holder:ClearAllPoints()
-  self.holder:SetPoint("LEFT", area, "LEFT", 0, 0)
+  self.holder:SetPoint("RIGHT", area, "RIGHT", 0, 0)  -- the slot nearest you, always (Layout.lua)
   self.holder:SetAlpha(P.InCombat() and 1 or 0)
 
   local ids = self:SealIDs()
@@ -332,15 +332,15 @@ function M:Build()
     end
   end
 
-  -- Divine Shield and Divine Protection: in the situational area's second slot (after the seal) while up (the
-  -- author's choice, 2026-11-27: the Alerts area is gone).
+  -- Divine Shield and Divine Protection: in the situational area's second slot (left of the seal) while up (the
+  -- author's choice, 2026-11-27: the Alerts area is gone; 2026-11-28: next after the seal in priority).
   P.Auras.Clear(self.shieldContainer)
   self.shieldContainer = nil
   if P:Get("classes.PALADIN.divineShield.enabled") then
     if not self.shieldHolder then self.shieldHolder = CreateFrame("Frame", nil, area) end
     self.shieldHolder:SetSize(size, size)
     self.shieldHolder:ClearAllPoints()
-    self.shieldHolder:SetPoint("LEFT", area, "LEFT", size + P:Get("rowSpacing"), 0)
+    self.shieldHolder:SetPoint("RIGHT", area, "RIGHT", -(size + P:Get("rowSpacing")), 0)
     self.shieldContainer = P.Auras.NewContainer("player", self.shieldHolder)
     if self.shieldContainer then
       P.Auras.AddIconSlot(self.shieldContainer, "procable_divine_shield", "HELPFUL|PLAYER", P.IdSet(DIVINE_SHIELD),

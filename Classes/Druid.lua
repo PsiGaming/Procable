@@ -74,7 +74,7 @@ function M:Build()
       self.selfHolder = self.selfHolder or CreateFrame("Frame", nil, area)
       self.selfHolder:SetSize(size, size)
       self.selfHolder:ClearAllPoints()
-      self.selfHolder:SetPoint("LEFT", area, "LEFT", 0, 0)
+      self.selfHolder:SetPoint("RIGHT", area, "RIGHT", 0, 0)  -- the slot nearest you (Layout.lua)
       self.selfContainer = P.Auras.NewContainer("player", self.selfHolder)
       if self.selfContainer then
         P.Auras.AddIconSlot(self.selfContainer, "procable_druid_frenzied", "HELPFUL|PLAYER", ids, self.selfHolder, size)

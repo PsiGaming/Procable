@@ -25,6 +25,8 @@
 --            came for you, Procable's (and this addon's) cost from Blizzard's addon profiler
 --   absorbTop  each time a shield arc's top (its full amount) was set: how it was found, and whether the total was
 --            hidden then
+--   absorbSetup  when a shield arc's display is made: whether the game took its "new shield" animation, and where
+--            the absorb total comes from (the game's calculator, or the plain total)
 -- It never records your character's name; only a profile you copied for one character carries that name (the file
 -- stays on your computer; send it to the author yourself).
 

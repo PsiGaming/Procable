@@ -19,6 +19,9 @@ function Obj.method(self, k, ...)
   local a = {...}
   local calls = rawget(self, "calls"); calls[k] = (calls[k] or 0) + 1
   if k == "CreateFontString" or k == "CreateTexture" or k == "CreateMaskTexture" then return new(k) end
+  if k == "CreateAnimationGroup" or k == "CreateAnimation" then return new(k) end
+  -- The game plays these when it assigns a new aura to the button (a test plays them with PLAYASSIGNED).
+  if k == "AddAuraAssignedAnimation" then ASSIGNED = ASSIGNED or {}; ASSIGNED[#ASSIGNED+1] = a[1]; return end
   if k == "SetScript" then self.scripts[a[1]] = a[2]; return end
   if k == "HookScript" then self.hooks[a[1]] = self.hooks[a[1]] or {}; table.insert(self.hooks[a[1]], a[2]); return end
   if k == "Show" then self.shown = true; Obj.fire(self, "OnShow"); return end
@@ -86,6 +89,14 @@ TIMERS = {}
 C_Timer = {
   After = function(s, fn) TIMERS[#TIMERS+1] = { at = NOW + s, fn = fn } end,
   NewTimer = function(s, fn) local t = { at = NOW + s, fn = fn }; t.Cancel = function() t.cancelled = true end; TIMERS[#TIMERS+1] = t; return t end,
+  -- A ticker: re-armed after each run until cancelled (ADVANCE runs it once per call that passes its time).
+  NewTicker = function(s, fn)
+    local t = { cancelled = false }
+    local function arm() TIMERS[#TIMERS+1] = { at = NOW + s, fn = function() if not t.cancelled then fn(); arm() end end } end
+    t.Cancel = function() t.cancelled = true end
+    arm()
+    return t
+  end,
 }
 function ADVANCE(to) NOW = to; local due = {}; for i = #TIMERS, 1, -1 do local t = TIMERS[i]; if t.at <= NOW then table.remove(TIMERS, i); if not t.cancelled then due[#due+1] = t end end end; table.sort(due, function(a,b) return a.at < b.at end); for _, t in ipairs(due) do t.fn() end end
 function UnitName() return "Tester" end
@@ -165,6 +176,13 @@ PLAYERAURAS = {}
 FORM = 0
 ABSORB = 0
 function UnitGetTotalAbsorbs() return ABSORB end
+-- The heal prediction calculator (what SUF reads); NOCALC = true makes it missing.
+function CreateUnitHealPredictionCalculator()
+  if NOCALC then error("no calculator") end
+  return { GetTotalDamageAbsorbs = function() return ABSORB end }
+end
+function UnitGetDetailedHealPrediction() end
+function PLAYASSIGNED() for _, g in ipairs(ASSIGNED or {}) do FIRE(g, "OnPlay") end end
 function GetShapeshiftForm() return FORM end
 RESTING = false
 function IsResting() return RESTING end

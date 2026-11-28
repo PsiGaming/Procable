@@ -29,5 +29,17 @@ if arcBar then
   NOW = NOW + 1; added(); NOW = NOW + 2; absorb(400); show("in combat, another buff, 2 s later a hit")
   INCOMBAT = false; HIDDEN = {}; fire("PLAYER_REGEN_ENABLED")
   NOW = NOW + 1; absorb(400); show("fight over, readable again (no new top)")
+  -- test.09 in game: the arc froze in combat. Here the absorb event never comes in combat: the half-second refresh
+  -- (as SUF) moves the arc, and a new shield is known from the game assigning it to the arc's button.
+  print("  new-shield signal hooked:", tostring(ASSIGNED ~= nil and #ASSIGNED > 0))
+  absorb(0)
+  INCOMBAT = true; fire("PLAYER_REGEN_DISABLED")
+  HIDDEN = { [800] = true, [500] = true, [200] = true, [0] = true }
+  ABSORB = 800; PLAYASSIGNED(); ADVANCE(NOW); show("in combat, a shield lands (no absorb event; next frame read too)")
+  ABSORB = 500; ADVANCE(NOW + 0.5); show("a hit, refreshed half a second later")
+  ABSORB = 200; ADVANCE(NOW + 0.5); show("another hit")
+  ABSORB = 0; ADVANCE(NOW + 0.5); show("shield broken")
+  INCOMBAT = false; HIDDEN = {}; fire("PLAYER_REGEN_ENABLED")
+  ABSORB = 0; ADVANCE(NOW + 5); show("fight over, no refresh running")
 end
 SlashCmdList.PROCABLE("options"); print("  options pages:", #_G.ProcableOptions.entries)

@@ -25,6 +25,9 @@ P.areas = {}
 -- countdowns all belong in it; a Paladin's fourth slot and a Priest's fourth reminder sat outside the three-slot
 -- box, at the middle of the screen). It's as wide as its slots (at least three) and grows LEFT from its right edge,
 -- so the edge next to your character stays put. Its stored position is still the centre of the three-slot box.
+-- Slots fill it right to left (2026-11-28, the author): the slot nearest your character is the class's most
+-- important one (the Paladin's seal, always there; then Divine Shield; the Druid's Frenzied Regeneration), then
+-- the reminders, leftwards.
 P.situationalSlots = 3  -- set by the reminders' build (P.Reminders.Build)
 local BASE_SLOTS = 3
 

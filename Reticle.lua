@@ -8,12 +8,16 @@
 --               from 0 to the maximum and to the current stacks itself, also in combat. Shown while the buff is up.
 --   absorb arc  a shield's remaining absorb (Power Word: Shield, a Voidwalker's Sacrifice). Visibility: the arc
 --               sits on Blizzard's aura button for the shield, so it only shows while the shield is up. Fill: the
---               game's total absorb on you (UnitGetTotalAbsorbs), hidden in combat, handed to the bar unread on
---               every "absorb changed" event (UNIT_ABSORB_AMOUNT_CHANGED; no polling). The arc's top is the amount
---               when a shield lands, from anyone (2026-11-28: it was only set by your own cast, so another Priest's
---               shield left the arc full): out of combat, when the readable total rises; in combat, the total in
---               the same moment a buff is added to you (the hidden total can't be compared). Limit: the game gives
---               one total for all absorb shields on you.
+--               game's total damage absorb on you, hidden in combat, handed to the bar unread. Read and refreshed
+--               the way Shadowed Unit Frames does it (2026-11-28: test.09's arc tracked out of combat but froze in
+--               combat, while SUF's shield bar kept working): the game's heal prediction calculator
+--               (UnitGetDetailedHealPrediction, GetTotalDamageAbsorbs; UnitGetTotalAbsorbs as a fallback), on the
+--               absorb and health events, plus a refresh every half second during fights (SUF's "safety ticker":
+--               the events don't always come). The arc's top is the amount when a shield lands, from anyone:
+--               out of combat, when the readable total rises; in combat, when the game assigns a new shield to the
+--               arc's button (it plays an animation of ours then: AddAuraAssignedAnimation), or the total changing
+--               in the same moment a buff is added to you (the hidden total can't be compared). Limit: the game
+--               gives one total for all absorb shields on you.
 -- Settings: the profile's `reticle` (distance, height, width); each arc has its own on/off, colour and opacity
 -- (Power Word: Shield for every class: Shield.lua).
 
@@ -96,6 +100,18 @@ function R.AbsorbArc(state, key, side, ids, filter, color, alpha)
         arc.bar:SetMinMaxValues(0, 1)
         arc.bar:SetValue(0)
         Fill(arc.bar)
+        -- A new shield assigned to this button (also in combat): the game plays this (invisible) animation.
+        local hooked = false
+        local okGroup, group = pcall(arc.bar.CreateAnimationGroup, arc.bar)
+        if okGroup and group then
+          local fade = group:CreateAnimation("Alpha")
+          fade:SetFromAlpha(1)
+          fade:SetToAlpha(1)
+          fade:SetDuration(0.01)
+          group:SetScript("OnPlay", function() R.ShieldLanded() end)
+          hooked = pcall(button.AddAuraAssignedAnimation, button, group)
+        end
+        P:Debug("absorbSetup", { assignedHook = hooked, source = select(2, R.TotalAbsorbs()) })
       end)
     end,
     candidateFilters = { includeSpellIDs = ids },
@@ -108,12 +124,23 @@ function R.AbsorbArc(state, key, side, ids, filter, color, alpha)
 end
 
 ---------------------------------------------------------------------------
--- Absorb updates (events only)
+-- Absorb updates (events, and a half-second refresh during fights)
 ---------------------------------------------------------------------------
 
-local function TotalAbsorbs()
+-- The total damage absorb on you (maybe hidden), and where it came from (for the debug companion). As SUF reads
+-- it: the game's heal prediction calculator, filled for you; UnitGetTotalAbsorbs if that's missing.
+local calculator
+function R.TotalAbsorbs()
+  if calculator == nil then
+    local ok, made = pcall(function() return CreateUnitHealPredictionCalculator() end)
+    calculator = ok and made or false
+  end
+  if calculator and pcall(UnitGetDetailedHealPrediction, "player", nil, calculator) then
+    local ok, value = pcall(calculator.GetTotalDamageAbsorbs, calculator)
+    if ok and value ~= nil then return value, "calculator" end
+  end
   local ok, value = pcall(UnitGetTotalAbsorbs, "player")
-  if ok then return value end
+  if ok and value ~= nil then return value, "total" end
 end
 
 local function SetTop(value, how)
@@ -127,26 +154,31 @@ end
 
 local SAME_MOMENT = 0.2  -- seconds: a buff added and the total changing count as one shield landing
 
-local function OnAbsorbChanged()
+-- source: "event" (the absorb changed), "health" (health events), "tick" (the refresh), "landed" (the game assigned
+-- a new shield to the arc's button). Only an absorb event counts for "the same moment as a buff added".
+local function Update(source)
   if #absorbArcs == 0 then return end
-  local value = TotalAbsorbs()
+  local value = R.TotalAbsorbs()
   if value == nil then return end
   local now = GetTime()
-  absorb.value, absorb.changedAt = value, now
-  local landed = absorb.addedAt ~= nil and now - absorb.addedAt <= SAME_MOMENT
+  absorb.value = value
+  if source == "event" then absorb.changedAt = now end
+  local landed = source == "landed"
+    or (source == "event" and absorb.addedAt ~= nil and now - absorb.addedAt <= SAME_MOMENT)
+  local how = source == "landed" and "shield assigned" or "buff added"
   if not P.IsSecret(value) then
     -- Readable (out of combat): a rise is a new shield. `plain` is the last readable total, unknown after a
     -- hidden one (a fight), so the first readable total after a fight doesn't count as a rise.
     if absorb.plain ~= nil then
       if value > absorb.plain then SetTop(value, "rise") end
     elseif landed or absorb.top == nil then
-      SetTop(value, landed and "buff added" or "first seen")
+      SetTop(value, landed and how or "first seen")
     end
     absorb.plain = value
   else
     absorb.plain = nil
     if landed then
-      SetTop(value, "buff added")
+      SetTop(value, how)
     elseif absorb.top == nil then
       SetTop(value, "first seen")
     end
@@ -154,6 +186,28 @@ local function OnAbsorbChanged()
   for _, arc in ipairs(absorbArcs) do
     if arc.bar then pcall(arc.bar.SetValue, arc.bar, value) end
   end
+end
+
+-- The game assigned a new shield to an arc's button: its total now, and once more next frame (in case the total
+-- follows a moment later); the later read wins.
+function R.ShieldLanded()
+  Update("landed")
+  C_Timer.After(0, function() Update("landed") end)
+end
+
+-- SUF's safety ticker: during fights, a refresh every half second while an absorb arc exists.
+local REFRESH = 0.5
+local ticker
+local function StartRefresh()
+  if ticker or #absorbArcs == 0 then return end
+  ticker = C_Timer.NewTicker(REFRESH, function() Update("tick") end)
+end
+local function StopRefresh()
+  if ticker then
+    ticker:Cancel()
+    ticker = nil
+  end
+  Update("tick")
 end
 
 -- A buff added to you (also in combat, where which one is hidden): if the total changed in the same moment, that
@@ -169,5 +223,9 @@ local function OnAura(_, _, info)
   end
 end
 
-P:OnUnit("UNIT_ABSORB_AMOUNT_CHANGED", "player", OnAbsorbChanged)
+P:OnUnit("UNIT_ABSORB_AMOUNT_CHANGED", "player", function() Update("event") end)
+P:OnUnit("UNIT_HEALTH", "player", function() Update("health") end)
+P:OnUnit("UNIT_MAXHEALTH", "player", function() Update("health") end)
 P:OnUnit("UNIT_AURA", "player", OnAura)
+P:On("PLAYER_REGEN_DISABLED", StartRefresh)
+P:On("PLAYER_REGEN_ENABLED", StopRefresh)

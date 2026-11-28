@@ -172,7 +172,8 @@ function R.Build()
       frames[i] = frame
       frame:SetSize(size, size)
       frame:ClearAllPoints()
-      frame:SetPoint("LEFT", area, "LEFT", (firstSlot + entry.index - 1) * (size + spacing), 0)
+      -- Right to left from the slot nearest you (Layout.lua): the class's own slots first, then the reminders.
+      frame:SetPoint("RIGHT", area, "RIGHT", -(firstSlot + entry.index - 1) * (size + spacing), 0)
       frame:Show()
       local icon
       local key = "procable_reminder_" .. entry.reminder.key .. (entry.choice and ("_" .. entry.choice) or "")
