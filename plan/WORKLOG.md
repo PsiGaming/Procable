@@ -2,20 +2,39 @@
 
 What was done and released when. Newest first. The current design is in `DESIGN.md`; this file is history.
 
+## 2026-11-28: `0.1-test.09` published (fixes from the `0.1-test.08` test)
+
+**Released:** `v0.1-test.09` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release. From the author's test of test.08 (Paladin; debug file and two screenshots, 2026-11-28):
+- **Blessing reminder showed with Might on you:** three Blessing of Wisdom casts on another player (11:58) made Wisdom the suggestion, and a `/reload` (12:09) reset it to Kings, each time with Might up. Now any blessing on you clears it (`anyChoice`), and the suggested icon is the last blessing of yours seen on you (out of combat, saved per character); casts no longer count. The Mage's armor works the same way (any armor clears it); the Hunter's aspect icon too.
+- **The seal's countdown icon was bigger than its missing icon** (it "shrank" when the seal ran out): an icon in text renders bigger than stated (the game scales it with the font). Its size is now measured (`A.FittedSize`) and its border cropped like the missing icon's; the same for every reminder's rebuff countdown.
+- **The Power Word: Shield arc didn't drain** (a Priest's shield on the Paladin): its top was only set by your own or your pet's cast, so another Priest's shield never had one (cause from the code; the debug data had nothing on absorbs). Now the top is the total when a shield lands from anyone: a rise out of combat, a buff added in the same moment in combat.
+- **Reminders outside the Situational area** (the Paladin's aura reminder at the middle of the screen): the area was a fixed three-slot box, and every class's slots were placed from its left edge, so a fourth slot fell outside it (Paladin: seal, Divine Shield, blessing, aura; Priest: Fortitude, Inner Fire, Shadowform, Divine Spirit; the rebuff countdowns share those slots). All classes checked: Druid, Mage, Warlock and Hunter use three or fewer. The area is now as wide as the class's slots and grows left from its right edge, so everything is inside it and nothing passes its right edge.
+- Every area's opacity defaults to 90 % (was 100 %; the author). Inner Fire's 20 charges confirmed in Forever's tables (still to see whether they show as its stack count).
+- Debug companion: `absorbTop` entries, absorb events per fight, the countdown's measured markup size; a buff with no end (an aura) shows "no end" instead of a large negative time left.
+
 ## 2026-11-28: `0.1-test.08` published (reminder rules, Paladin auras, Shared and Debug pages, fixes)
 
-**Released:** `v0.1-test.08` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release.
-- Options: a new **Shared** page holds the whole Power Word: Shield setup (the setting for every class, colour, opacity, and your class's Default / Always / Custom); the class pages no longer have it. **Debug** is its own page, the last one, set apart by a line in the list.
-- Paladin: Divine Protection (498, 5573) was never tracked: the ID list from TellMeWhen held only Divine Shield's four IDs (a Paladin below Divine Shield's level saw nothing). Added; the option just says "Divine Shield" (like "Demon Armor missing", the author's choice).
-- Debug: the `layout` entries also say why a reminder's slot is hidden (rest area, its condition, not the chosen one) and whether the game counts you as resting (the 2026-11-28 file showed every slot hidden, RESEARCH.md).
-- Reminders: the rebuff countdown of long class buffs (over 4 minutes) **pulses in its last seconds** (Shared page: on, 5-60 s, 25 by default; never Ice Barrier, seals or buffs that don't end).
-- Paladin: **no aura** reminder, in combat only (your own auras only); its icon is the first free aura in the author's order (Devotion, Retribution, Concentration, Frost, Shadow, Fire). **Same aura as another Paladin in your group**: a pulsing "switch" icon with the first free aura, in and out of combat; read out of combat from the auras' sources; debug `paladinAuras` entries to confirm how Forever shows a doubled aura.
-- Plan: a list of debug checks to remove once their question is answered (DESIGN.md §11b). How ForeverAuras 1.4.18 sets up the Cooldown Manager, and Procable's plan for its own "Procable" layout (DESIGN.md §13). Reference: ForeverAuras updated to 1.4.18.
-- Reminders: **combat-only** ones (the author): Ice Barrier only in combat; Inner Fire and Shadowform in combat and 10 s after; none of them depends on rest areas. **Campfires count as rest areas** for the other reminders: "Welcoming Campfire" (within 20 yards of the fire), not "Campfire Nearby" (100 yards, the author's warning; both from the game client's tables). In combat, rest areas and campfires hide nothing (the author).
-- Debug: nameplate changes only logged during fights (half the unit log was nameplates coming and going out of combat); the campfire state in the `layout` entries. README: no version in "What it shows". Brief: the in-game checklist rewritten. Mage talent trees Arcane / Fire / Frost confirmed by the author.
-- Druid: Thorns missing in the forms you tick (Bear, Cat, Moonkin by default; was Bear Form only, which is why the author never saw it: they were in Cat Form). Travel / Aquatic keep the form before them, as for the shield.
-- Shared page, Power Word: Shield for a Druid: specs and forms in two columns; Travel and Aquatic Form no longer offered, and in them the arc keeps the previous form's answer.
-- Alignment grid: many horizontal lines were missing on the author's laptop (non-standard aspect ratio; fine at 16:9). Cause (most likely): 1-unit lines at offsets between screen pixels round to nothing where a UI unit isn't a whole number of pixels. Fix: lines placed and sized in whole pixels with Blizzard's `PixelUtil` (at least 1 px), as Dominos' grid does; redrawn when the UI scale or resolution changes. Fixed in code, untested in game.
+**Released:** `v0.1-test.08` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release. Started from the `0.1-test.07.1` debug file (2026-11-28, RESEARCH.md: every reminder slot hidden at the moments the author saw icons; enemy IDs readable in combat; build cost down).
+
+Reminders:
+- The rebuff countdown of long class buffs (over 4 minutes) **pulses in its last seconds** (Shared page: on, 5-60 s, 25 by default; never Ice Barrier, seals or buffs that don't end).
+- **Combat-only** reminders (the author): Ice Barrier only in combat; Inner Fire and Shadowform in combat and 10 s after; none of them depends on rest areas.
+- **Campfires count as rest areas**: "Welcoming Campfire" (within 20 yards of the fire), not "Campfire Nearby" (100 yards, the author's warning; both from the game client's tables). **In combat, rest areas and campfires hide nothing** (the author).
+- Druid: Thorns missing **in the forms you tick** (Bear, Cat, Moonkin by default; it was Bear Form only, which is why the author never saw it: they were in Cat Form). Travel / Aquatic keep the form before them.
+
+Paladin:
+- **Divine Protection** (498, 5573) was never tracked: the ID list from TellMeWhen held only Divine Shield's four IDs. Added; the option just says "Divine Shield" (like "Demon Armor missing", the author's choice).
+- **No aura** reminder, in combat only (your own auras only); its icon is the first free aura in the author's order (Devotion, Retribution, Concentration, Frost, Shadow, Fire).
+- **Same aura as another Paladin in your group**: a pulsing "switch" icon with the first free aura, in and out of combat; read out of combat from the auras' sources; debug `paladinAuras` entries to confirm how Forever shows a doubled aura.
+
+Options:
+- A new **Shared** page: the reminders' pulse and the whole Power Word: Shield setup (the setting for every class, colour, opacity, your class's Default / Always / Custom); the class pages no longer have it. **Debug** is its own page, the last one, set apart by a line in the list.
+- Power Word: Shield for a Druid: specs and forms in two columns; Travel and Aquatic Form no longer offered (in them the arc keeps the previous form's answer).
+- Alignment grid: many horizontal lines were missing on the author's laptop (non-standard aspect ratio; fine at 16:9). Cause (most likely): 1-unit lines at offsets between screen pixels round to nothing where a UI unit isn't a whole number of pixels. Fix: lines in whole pixels with Blizzard's `PixelUtil` (at least 1 px), as Dominos' grid does; redrawn when the UI scale or resolution changes.
+
+Debug companion: the `layout` entries say why a reminder's slot is hidden (rest area, not in combat, its condition, not the chosen one), resting and the campfire; nameplate changes only logged during fights (half the unit log was nameplates coming and going out of combat).
+
+Plan: a list of debug checks to remove once their question is answered (DESIGN.md §11b); how ForeverAuras 1.4.18 sets up the Cooldown Manager, and Procable's plan for its own "Procable" layout (DESIGN.md §13); README without a version in "What it shows"; the Mage's talent trees (Arcane / Fire / Frost) confirmed by the author; reference ForeverAuras updated to 1.4.18. After the release: the brief rewritten for the next session (current state, what to track, what's next).
 
 ## 2026-11-27: `0.1-test.07.1` published (blessing, aspect and Mage reminders, an incomplete Mage)
 

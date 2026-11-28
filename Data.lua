@@ -21,15 +21,16 @@ P.UNIVERSAL = "Universal"
 -- rounded from the author's TellMeWhen profiles, to be fine-tuned in game).
 P.profileDefaults = {
   anchor = { x = 0, y = 0 },
+  -- Every area at 90 % opacity by default (2026-11-28, the author).
   areas = {
-    target = { x = 160, y = 80, scale = 1, alpha = 1 },       -- your debuffs on the target, top right
-    situational = { x = -100, y = -50, scale = 1.4, alpha = 1 }, -- seal, Divine Shield, always-up buffs, reminders, bottom left (decided 2026-11-27)
+    target = { x = 160, y = 80, scale = 1, alpha = 0.9 },       -- your debuffs on the target, top right
+    situational = { x = -100, y = -50, scale = 1.4, alpha = 0.9 }, -- seal, Divine Shield, always-up buffs, reminders, bottom left (decided 2026-11-27)
     -- Your crowd control (bigger) and your slows (smaller, right below), mirroring the Target area on the left,
     -- both growing left from their right edges, which line up (decided 2026-11-27; to tune in game). With 40 px
     -- icons: crowd control 128 x 40 at 1.2 (right edge -83, bottom 56), slows 128 x 40 at 0.8 (right edge -83,
     -- top 52).
-    cc = { x = -160, y = 80, scale = 1.2, alpha = 1 },
-    slows = { x = -134, y = 36, scale = 0.8, alpha = 1 },
+    cc = { x = -160, y = 80, scale = 1.2, alpha = 0.9 },
+    slows = { x = -134, y = 36, scale = 0.8, alpha = 0.9 },
   },
   iconSize = 40,
   rowSpacing = 4,

@@ -26,7 +26,8 @@ local LAYOUT = { row = ORDER }
 -- Forever's aspects (the game client's tables, wago.tools wowf, 2026-11-27): Hawk, Monkey, Wild, Beast (Forever's
 -- new ranks 1299445-1299447), Cheetah, Pack. Viper and Falcon are in the tables too, but Season of Discovery IDs:
 -- Huntard says Forever has no Aspect of the Viper.
--- The icon: the last combat aspect you cast this session, Hawk before any (choices); any combat aspect clears it.
+-- The icon: the last combat aspect seen on you (saved per character), Hawk before any (choices); any combat aspect
+-- clears it.
 local REMINDERS = {
   { key = "aspect", warn = 0, anyChoice = true, choices = {
     { key = "hawk", nameIDs = { 13165, 14318, 14319, 14320, 14321, 14322, 25296 } },

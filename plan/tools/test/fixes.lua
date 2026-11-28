@@ -192,3 +192,14 @@ P:SetGlobal("grid.show", true); P:SetUnlocked(true)
 print("grid in pixels: points", pixelCalls.SetPoint, "vertical lines", pixelCalls.SetWidth, "horizontal lines", pixelCalls.SetHeight, "at least 1 px:", tostring(pixelCalls.min))
 local before = pixelCalls.SetHeight; fire("UI_SCALE_CHANGED"); print("UI scale changed: grid redrawn:", tostring(pixelCalls.SetHeight > before))
 P:SetUnlocked(false); PixelUtil = nil
+
+-- The countdown's icon is text markup, which the game draws bigger than stated (1.5 times in the stubs): its stated
+-- size is measured so it renders at the icon size, like the "missing" icon beside it (2026-11-28).
+if CLASS == "PALADIN" then
+  local parts = P.Auras.countdownParts.procable_seal_command
+  local size = P:Get("iconSize")
+  print("seal countdown icon: size", size, "stated in markup", parts and parts.markupSize,
+    "renders", parts and parts.markupSize * 1.5)
+  local f = P.Auras.CountdownFormatter(135966, parts.markupSize, 4, 0)
+  print("markup:", f.points[2].format:gsub("\n", "\\n"))
+end

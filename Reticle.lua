@@ -8,11 +8,12 @@
 --               from 0 to the maximum and to the current stacks itself, also in combat. Shown while the buff is up.
 --   absorb arc  a shield's remaining absorb (Power Word: Shield, a Voidwalker's Sacrifice). Visibility: the arc
 --               sits on Blizzard's aura button for the shield, so it only shows while the shield is up. Fill: the
---               game's total absorb on you (UnitGetTotalAbsorbs), always a hidden value on Forever, handed to the
---               bar unread on every "absorb changed" event (UNIT_ABSORB_AMOUNT_CHANGED; no polling). The arc's top
---               is the amount right after your (or your pet's) cast of the shield. Limits (to confirm in game): the
---               game gives one total for all absorb shields on you, and a shield someone else cast keeps the last
---               top Procable knew.
+--               game's total absorb on you (UnitGetTotalAbsorbs), hidden in combat, handed to the bar unread on
+--               every "absorb changed" event (UNIT_ABSORB_AMOUNT_CHANGED; no polling). The arc's top is the amount
+--               when a shield lands, from anyone (2026-11-28: it was only set by your own cast, so another Priest's
+--               shield left the arc full): out of combat, when the readable total rises; in combat, the total in
+--               the same moment a buff is added to you (the hidden total can't be compared). Limit: the game gives
+--               one total for all absorb shields on you.
 -- Settings: the profile's `reticle` (distance, height, width); each arc has its own on/off, colour and opacity
 -- (Power Word: Shield for every class: Shield.lua).
 
@@ -22,7 +23,8 @@ local R = {}
 P.Reticle = R
 
 local TEXTURE = "Interface\\AddOns\\Procable\\Media\\ReticleArc"
-local absorbArcs = {}  -- every absorb arc: { bar, castNames = { [name] = true }, pending, topSet }
+local absorbArcs = {}  -- every absorb arc: { state, bar }
+local absorb = {}  -- the shield's top and the latest total (both maybe hidden), shared by every absorb arc
 
 -- An arc on `parent` (one of the game's aura buttons), placed beside the centre anchor. side: -1 left, 1 right.
 -- color { r, g, b } and alpha: each arc's own settings (2026-11-27, the author: colour and opacity per arc).
@@ -71,11 +73,15 @@ function R.StackArc(state, key, side, ids, filter, maxStacks, color, alpha)
     function(button) return R.MakeArc(button, side, color, alpha) end)
 end
 
--- castNames: names of the spells whose cast puts the shield up (yours or your pet's).
-function R.AbsorbArc(state, key, side, ids, filter, color, castNames, alpha)
+local function Fill(bar)
+  if absorb.top ~= nil then pcall(bar.SetMinMaxValues, bar, 0, absorb.top) end
+  if absorb.value ~= nil then pcall(bar.SetValue, bar, absorb.value) end
+end
+
+function R.AbsorbArc(state, key, side, ids, filter, color, alpha)
   local container = Container(state)
   if not container then return end
-  local arc = { state = state, castNames = castNames }
+  local arc = { state = state }
   local ok, err = pcall(container.AddAuraSlot, container, key, filter, {
     initializeFrame = function(button)
       P:Call("absorb arc " .. key, function()
@@ -89,6 +95,7 @@ function R.AbsorbArc(state, key, side, ids, filter, color, castNames, alpha)
         arc.bar = R.MakeArc(button, side, color, alpha)
         arc.bar:SetMinMaxValues(0, 1)
         arc.bar:SetValue(0)
+        Fill(arc.bar)
       end)
     end,
     candidateFilters = { includeSpellIDs = ids },
@@ -109,32 +116,58 @@ local function TotalAbsorbs()
   if ok then return value end
 end
 
+local function SetTop(value, how)
+  absorb.top = value
+  for _, arc in ipairs(absorbArcs) do
+    if arc.bar then Fill(arc.bar) end
+  end
+  -- For the debug companion: how each top was found, and whether the total was hidden then.
+  P:Debug("absorbTop", { how = how, hidden = P.IsSecret(value) })
+end
+
+local SAME_MOMENT = 0.2  -- seconds: a buff added and the total changing count as one shield landing
+
 local function OnAbsorbChanged()
   if #absorbArcs == 0 then return end
   local value = TotalAbsorbs()
   if value == nil then return end
-  for _, arc in ipairs(absorbArcs) do
-    if arc.bar then
-      -- The top: the first amount after a cast of the shield (or the first one ever seen). Never compared:
-      -- the value is hidden, the bar just takes it.
-      if arc.pending or not arc.topSet then
-        pcall(arc.bar.SetMinMaxValues, arc.bar, 0, value)
-        arc.pending, arc.topSet = false, true
-      end
-      pcall(arc.bar.SetValue, arc.bar, value)
+  local now = GetTime()
+  absorb.value, absorb.changedAt = value, now
+  local landed = absorb.addedAt ~= nil and now - absorb.addedAt <= SAME_MOMENT
+  if not P.IsSecret(value) then
+    -- Readable (out of combat): a rise is a new shield. `plain` is the last readable total, unknown after a
+    -- hidden one (a fight), so the first readable total after a fight doesn't count as a rise.
+    if absorb.plain ~= nil then
+      if value > absorb.plain then SetTop(value, "rise") end
+    elseif landed or absorb.top == nil then
+      SetTop(value, landed and "buff added" or "first seen")
     end
+    absorb.plain = value
+  else
+    absorb.plain = nil
+    if landed then
+      SetTop(value, "buff added")
+    elseif absorb.top == nil then
+      SetTop(value, "first seen")
+    end
+  end
+  for _, arc in ipairs(absorbArcs) do
+    if arc.bar then pcall(arc.bar.SetValue, arc.bar, value) end
   end
 end
 
-local function OnCast(_, _, _, spellID)
-  if #absorbArcs == 0 or P.IsSecret(spellID) then return end
-  local name = P.SpellName(spellID)
-  if not name then return end
-  for _, arc in ipairs(absorbArcs) do
-    if arc.castNames[name] then arc.pending = true end
+-- A buff added to you (also in combat, where which one is hidden): if the total changed in the same moment, that
+-- change was a shield landing (the two events may come in either order).
+local function OnAura(_, _, info)
+  if #absorbArcs == 0 then return end
+  local added = info == nil or info.isFullUpdate or (type(info.addedAuras) == "table" and #info.addedAuras > 0)
+  if not added then return end
+  local now = GetTime()
+  absorb.addedAt = now
+  if absorb.changedAt and now - absorb.changedAt <= SAME_MOMENT and P.IsSecret(absorb.value) then
+    SetTop(absorb.value, "buff added")
   end
 end
 
 P:OnUnit("UNIT_ABSORB_AMOUNT_CHANGED", "player", OnAbsorbChanged)
-P:OnUnit("UNIT_SPELLCAST_SUCCEEDED", "player", OnCast)
-P:OnUnit("UNIT_SPELLCAST_SUCCEEDED", "pet", OnCast)
+P:OnUnit("UNIT_AURA", "player", OnAura)

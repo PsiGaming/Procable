@@ -70,12 +70,13 @@ for _, aura in ipairs(AURAS) do
 end
 local M = { state = {} }  -- the module (the reminders' suggest() needs it already)
 
--- REMINDER (P.Reminders, 2026-11-27, the author): your blessing missing on you. Every Paladin prefers another, so
--- it suggests the last one you cast this session (the Greater one counts), Blessing of Kings before any. Forever's
--- long blessings (the game client's tables, wago.tools wowf): Kings, Might, Wisdom and their Greater versions, 60
--- minutes; Salvation, Light and Sanctuary don't exist on Forever. IDs: every rank of each.
+-- REMINDER (P.Reminders, 2026-11-27, the author): no blessing on you. Any blessing on you clears it, from anyone
+-- (anyChoice; 2026-11-28: it wanted Wisdom while Might was up). Every Paladin prefers another, so its icon is the
+-- last blessing of yours seen on you (the Greater one counts; saved per character), Blessing of Kings before any.
+-- Forever's long blessings (the game client's tables, wago.tools wowf): Kings, Might, Wisdom and their Greater
+-- versions, 60 minutes; Salvation, Light and Sanctuary don't exist on Forever. IDs: every rank of each.
 local REMINDERS = {
-  { key = "blessing", warn = 180, choices = {
+  { key = "blessing", warn = 180, anyChoice = true, choices = {
     { key = "kings", nameIDs = { 20217 }, alsoNameIDs = { 25898 } },
     { key = "might", nameIDs = { 19740, 19834, 19835, 19836, 19837, 19838, 25291 }, alsoNameIDs = { 25782, 25916 } },
     { key = "wisdom", nameIDs = { 19742, 19850, 19852, 19853, 19854, 25290 }, alsoNameIDs = { 25894, 25918 } },
@@ -573,7 +574,7 @@ function M:OptionsPage(L)
     function() return P:Get("classes.PALADIN.divineShield.enabled") end,
     function(on) P:Set("classes.PALADIN.divineShield.enabled", on); P:BuildClass() end)
   L:Heading("Reminders")
-  P.Reminders.Options(L, "PALADIN", REMINDERS, { blessing = "Blessing missing (the last one you cast; "
+  P.Reminders.Options(L, "PALADIN", REMINDERS, { blessing = "Blessing missing (any counts; shows the last of yours on you, "
     .. (P.SpellName(20217) or "Blessing of Kings") .. " to start)",
     aura = "No aura (in combat; suggests the first free one: Devotion, Retribution, Concentration, Frost, "
       .. "Shadow, Fire)" })

@@ -21,8 +21,10 @@
 --            the countdown's text): taken just inside the warning window, just after the buff ends, and when it's
 --            missing
 --   fight    per fight: length, nameplates added / removed (and whether added plates' IDs were readable), in a group
---            how many aura and target events came for party members' targets, Procable's (and this addon's) cost
---            from Blizzard's addon profiler
+--            how many aura and target events came for party members' targets, how many "absorb changed" events
+--            came for you, Procable's (and this addon's) cost from Blizzard's addon profiler
+--   absorbTop  each time a shield arc's top (its full amount) was set: how it was found, and whether the total was
+--            hidden then
 -- It never records your character's name; only a profile you copied for one character carries that name (the file
 -- stays on your computer; send it to the author yourself).
 
@@ -267,7 +269,8 @@ local function Countdowns(slot)
     local parts = P.Auras.countdownParts and P.Auras.countdownParts[key]
     if parts then
       out[key] = { button = Rect(parts.button), text = Rect(parts.text),
-        textWidth = Get(parts.text, "GetStringWidth"), textHeight = Get(parts.text, "GetStringHeight") }
+        textWidth = Get(parts.text, "GetStringWidth"), textHeight = Get(parts.text, "GetStringHeight"),
+        markupSize = parts.markupSize }
     end
   end
   return next(out) and out or nil
@@ -292,7 +295,9 @@ local function LayoutSnapshot(slot, why)
   Add("layout", { what = slot.debugKey or slot.reminder.key, why = why, warn = slot.warn,
     hiddenBy = slot.hiddenBy, resting = okR and Num(resting) or "error",
     atCampfire = P.Reminders.AtCampfire and P.Reminders.AtCampfire() or nil,
-    buffLeft = type(expires) == "number" and Num(expires - GetTime()) or (expires or "missing"),
+    -- An aura with no end (a Paladin's aura) has expiration time 0.
+    buffLeft = type(expires) == "number" and (expires == 0 and "no end" or Num(expires - GetTime()))
+      or (expires or "missing"),
     slotAlpha = Get(slot.frame, "GetAlpha"), slot = Rect(slot.frame), missingIcon = Rect(slot.icon),
     missingClip = Rect(slot.clip), missingDisplay = Rect(slot.container), countdown = Countdowns(slot) })
 end
@@ -347,7 +352,11 @@ local handlers = {
     Add("cast", entry)
   end,
   PLAYER_REGEN_DISABLED = function()
-    fight = { start = GetTime(), added = 0, removed = 0, plateGUID = {}, partyTargetAura = 0, partyTargetChanged = 0 }
+    fight = { start = GetTime(), added = 0, removed = 0, plateGUID = {}, partyTargetAura = 0, partyTargetChanged = 0,
+      absorbChanged = 0 }
+  end,
+  UNIT_ABSORB_AMOUNT_CHANGED = function(unit)
+    if fight and unit == "player" then fight.absorbChanged = fight.absorbChanged + 1 end
   end,
   PLAYER_REGEN_ENABLED = function()
     if fight then
@@ -355,7 +364,7 @@ local handlers = {
       Add("fight", { seconds = GetTime() - fight.start, nameplatesAdded = fight.added,
         nameplatesRemoved = fight.removed, profiler = Profiler(), addedPlateGUID = fight.plateGUID,
         inGroup = inGroup, partyTargetAuraEvents = inGroup and fight.partyTargetAura or nil,
-        partyTargetChanges = inGroup and fight.partyTargetChanged or nil })
+        partyTargetChanges = inGroup and fight.partyTargetChanged or nil, absorbChanged = fight.absorbChanged })
       fight = nil
     end
     Auras("target", "HARMFUL|PLAYER")
@@ -407,7 +416,8 @@ local function Start()
   end
   Snapshot("start")
   for event in pairs(handlers) do
-    if event == "UNIT_SPELLCAST_SUCCEEDED" then frame:RegisterUnitEvent(event, "player")
+    if event == "UNIT_SPELLCAST_SUCCEEDED" or event == "UNIT_ABSORB_AMOUNT_CHANGED" then
+      frame:RegisterUnitEvent(event, "player")
     else frame:RegisterEvent(event) end
   end
   P:Print("collecting debug data into Procable_Debug.lua (written on /reload or logout).")

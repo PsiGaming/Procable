@@ -150,7 +150,7 @@ function S.Build()
     state.signature = signature
     P.Reticle.Clear(state)
     if possible then
-      P.Reticle.AbsorbArc(state, "procable_shield_pws", side, ids, "HELPFUL", color, { [name] = true }, alpha)
+      P.Reticle.AbsorbArc(state, "procable_shield_pws", side, ids, "HELPFUL", color, alpha)
       P:Track("reticle", "powerWordShield", ids)
     end
   end

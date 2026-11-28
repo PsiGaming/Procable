@@ -15,7 +15,19 @@ for _, s in ipairs(P.Reminders.DebugSlots()) do slotX[#slotX + 1] = s.debugKey .
 print(CLASS, "slots:", table.concat(slotX, " "))
 print("at login:", state())
 local cast = CLASS == "PALADIN" and 25782 or 7302  -- Greater Blessing of Might / Ice Armor
-INCOMBAT = true; fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", cast); print("cast in combat:", state()); INCOMBAT = false
+INCOMBAT = true; fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", cast); print("cast in combat (no change):", state()); INCOMBAT = false
+-- The choice comes from your own buff on you, out of combat (2026-11-28: a Wisdom cast on a Mage made the reminder
+-- want Wisdom over the Might on you), and is saved per character.
+if CLASS == "PALADIN" or CLASS == "MAGE" then
+  local other = CLASS == "PALADIN" and 19742 or 168  -- Blessing of Wisdom / Frost Armor
+  PLAYERAURAS = { { name = "x", spellId = other, sourceUnit = "party1" } }
+  fire("UNIT_AURA", "player"); print("someone else's on you (no change):", state())
+  PLAYERAURAS = { { name = "x", spellId = cast, sourceUnit = "player" } }
+  fire("UNIT_AURA", "player"); print("your own on you:", state())
+  print("saved per character:", tostring(P.char.learned.choices[CLASS == "PALADIN" and "blessing" or "armor"]))
+  PLAYERAURAS = {}
+  fire("UNIT_AURA", "player")
+end
 local cc = {}
 for _, s in ipairs(SLOTS) do
   local cat = s.key:match("^procable_(%a+)_target$")

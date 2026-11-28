@@ -33,6 +33,11 @@ function Obj.method(self, k, ...)
   if k == "GetText" then return self.text end
   if k == "SetTexture" then self.texture = a[1]; return end
   if k == "GetStringHeight" then return 12 end
+  -- An icon in a text renders bigger than stated (the game scales it with the font): 1.5 times here.
+  if k == "GetStringWidth" then
+    local n = tostring(self.text or ""):match("^|T[^:]+:(%d+):")
+    return n and tonumber(n) * 1.5 or 0
+  end
   if k == "GetFrameLevel" then return rawget(self, "level") or 1 end
   if k == "SetFrameLevel" then rawset(self, "level", a[1]); return end
   if k == "GetSize" then return 1920, 1080 end
@@ -93,7 +98,8 @@ INCOMBAT = false
 function InCombatLockdown() return INCOMBAT end
 function strtrim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 function wipe(t) for k in pairs(t) do t[k] = nil end return t end
-function issecretvalue(v) return false end
+HIDDEN = {}  -- values a test treats as hidden (secret), e.g. absorb totals in combat
+function issecretvalue(v) return v ~= nil and HIDDEN[v] == true end
 function ReloadUI() end
 function GetCursorPosition() return 0, 0 end
 SOUNDS = {}

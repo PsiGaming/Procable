@@ -64,25 +64,28 @@ local function Warn(class, reminder)
   return value
 end
 
--- The buff's name and every ID that counts for it, from any caster: its own ranks and its group versions'. Also
--- the names whose cast puts it up (for choices: the last one cast is the one suggested).
+-- The buff's name and every ID that counts for it, from any caster: its own ranks and its group versions'.
 local function Resolve(buff)
   local name = P.Spells.Name(buff.nameIDs, true)
   local ids = P.Spells.IDs(name, buff.nameIDs)
-  local castNames = { [name or ""] = true }
   for _, id in ipairs(buff.alsoNameIDs or {}) do
     local also = P.Spells.Name({ id }, true)
-    if also then castNames[also] = true end
     for alsoID in pairs(P.Spells.IDs(also, buff.alsoNameIDs)) do ids[alsoID] = true end
   end
-  return name, ids, castNames
+  return name, ids
 end
 
 -- Choices (2026-11-27, the author): a reminder for one of several buffs (a Paladin's blessings, a Mage's armors),
 -- where the player's preference isn't known. Each choice you know gets its own display in the reminder's slot, and
--- only the chosen one shows (our frame's opacity, so a new choice applies at once, also in combat): the last one you
--- cast this session, or before any, the first in the list you know (Blessing of Kings).
-local lastChoice = {}  -- reminder key -> choice key (this session only)
+-- only the chosen one shows (our frame's opacity, so a new choice applies at once, also in combat): the last one of
+-- yours seen on you (out of combat, saved per character: a blessing cast on someone else doesn't count, and a
+-- /reload keeps it; 2026-11-28, after a Wisdom cast on a Mage made the reminder want Wisdom over the Might on you),
+-- or before any, the first in the list you know (Blessing of Kings).
+local function Learned()
+  if not P.char then return {} end
+  P.char.learned.choices = P.char.learned.choices or {}
+  return P.char.learned.choices
+end
 
 local function Chosen(reminder)
   -- A module may decide instead (suggest(): a choice key, or nil for the default): the Paladin's aura in a group.
@@ -95,7 +98,7 @@ local function Chosen(reminder)
       if slot.reminder == reminder then return slot.choice end
     end
   end
-  local last = lastChoice[reminder.key]
+  local last = Learned()[reminder.key]
   for _, slot in ipairs(slots) do
     if slot.reminder == reminder and slot.choice == last then return last end
   end
@@ -123,10 +126,11 @@ function R.Build()
     if Enabled(reminder) then
       local entries = {}
       for _, buff in ipairs(reminder.choices or { reminder }) do
-        local name, ids, castNames = Resolve(buff)
+        local name, ids = Resolve(buff)
         if name and P.Spells.Knows(name) and next(ids) then
+          -- choiceIDs: this choice's own IDs (ids may become every choice's, below), to learn the choice from.
           entries[#entries + 1] = { reminder = reminder, buff = buff, choice = reminder.choices and buff.key or nil,
-            ids = ids, castNames = castNames }
+            ids = ids, choiceIDs = ids }
         end
       end
       -- anyChoice: the reminder is about any of the choices being up (a Hunter's combat aspects), not just the
@@ -151,6 +155,8 @@ function R.Build()
       end
     end
   end
+  -- The Situational area is as wide as the slots in use: the class's own ones, then one per reminder (Layout.lua).
+  P:SetSituationalSlots(firstSlot + index)
   local new = table.concat(parts, ";")
   if new ~= signature then
     signature = new
@@ -196,15 +202,15 @@ function R.Build()
           built[#built + 1] = { container = warning }
         end
       end
-      -- Everything after `castNames` is for the debug companion (where each part really is).
+      -- Everything after `choiceIDs` is for the debug companion (where each part really is).
       slots[#slots + 1] = { reminder = entry.reminder, frame = frame, choice = entry.choice,
-        castNames = entry.castNames, ids = entry.ids, warn = entry.warn, container = container, clip = clip,
+        choiceIDs = entry.choiceIDs, ids = entry.ids, warn = entry.warn, container = container, clip = clip,
         icon = icon, warnKeys = { warnKey, pulseKey },
         debugKey = entry.reminder.key .. (entry.choice and (":" .. entry.choice) or "") }
     end
     for i = #due + 1, #frames do frames[i]:Hide() end
   end
-  R.Update()
+  R.Scan(true)
 end
 
 -- At a campfire (2026-11-28, the author: really at it, not just nearby): Forever's "Welcoming Campfire" buff
@@ -216,14 +222,33 @@ end
 local AT_CAMPFIRE = { [1229739] = true, [1289723] = true }
 local campfire = false
 
-local function NearCampfire()
-  if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return false end
+local function IsYou(unit)
+  if unit == nil or P.IsSecret(unit) then return false end
+  local ok, you = pcall(UnitIsUnit, unit, "player")
+  return ok and you == true
+end
+
+-- Out of combat: your buffs. Whether you're at a campfire, and each choice of yours on you becomes the suggested
+-- one (see Chosen); true when a suggestion changed.
+local function ScanYourBuffs()
+  if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return false, false end
+  local near, changed, learned = false, false, Learned()
   for i = 1, 40 do
     local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
     if not ok or aura == nil then break end
-    if not P.IsSecret(aura.spellId) and AT_CAMPFIRE[aura.spellId] then return true end
+    local id = aura.spellId
+    if not P.IsSecret(id) then
+      if AT_CAMPFIRE[id] then near = true end
+      for _, slot in ipairs(slots) do
+        if slot.choice and slot.choiceIDs[id] and IsYou(aura.sourceUnit)
+          and learned[slot.reminder.key] ~= slot.choice then
+          learned[slot.reminder.key] = slot.choice
+          changed = true
+        end
+      end
+    end
   end
-  return false
+  return near, changed
 end
 
 -- A rest area: a city or inn (the game's resting), or a campfire.
@@ -331,29 +356,23 @@ function R.Register(class, reminders, reserved)
       end
     end
   end)
-  -- Campfires count as rest areas (2026-11-28, the author): your buffs are readable out of combat only.
-  P:OnUnit("UNIT_AURA", "player", function()
-    if P.InCombat() then return end
-    local near = NearCampfire()
-    if near ~= campfire then
-      campfire = near
-      R.Update()
-    end
-  end)
-  -- Choices: your cast of one makes it the suggested one (casts stay readable in combat).
-  P:OnUnit("UNIT_SPELLCAST_SUCCEEDED", "player", function(_, _, _, spellID)
-    if P.IsSecret(spellID) then return end
-    local name = P.SpellName(spellID)
-    if not name then return end
-    local changed = false
-    for _, slot in ipairs(slots) do
-      if slot.choice and slot.castNames[name] and lastChoice[slot.reminder.key] ~= slot.choice then
-        lastChoice[slot.reminder.key] = slot.choice
-        changed = true
-      end
-    end
-    if changed then R.Update() end
-  end)
+  -- Campfires count as rest areas (2026-11-28, the author), and choices are learned from your buffs: both
+  -- readable out of combat only.
+  P:OnUnit("UNIT_AURA", "player", function() R.Scan(false) end)
+end
+
+-- Reads your buffs (out of combat) and updates the slots when something changed, or always with `force` (after
+-- a build: the buffs were already on you).
+function R.Scan(force)
+  if P.InCombat() then
+    if force then R.Update() end
+    return
+  end
+  local near, changed = ScanYourBuffs()
+  if near ~= campfire or changed or force then
+    campfire = near
+    R.Update()
+  end
 end
 
 -- The class page's part: one hint for the section, then per reminder a checkbox and its rebuff warning time.

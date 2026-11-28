@@ -21,11 +21,30 @@ P.areas = {}
 -- Anchor and areas
 ---------------------------------------------------------------------------
 
+-- The Situational area holds every slot the class uses (2026-11-28, the author: reminders and their rebuff
+-- countdowns all belong in it; a Paladin's fourth slot and a Priest's fourth reminder sat outside the three-slot
+-- box, at the middle of the screen). It's as wide as its slots (at least three) and grows LEFT from its right edge,
+-- so the edge next to your character stays put. Its stored position is still the centre of the three-slot box.
+P.situationalSlots = 3  -- set by the reminders' build (P.Reminders.Build)
+local BASE_SLOTS = 3
+
+local function Slots(key)
+  if key == "target" then return 4 end
+  if key == "situational" then return math.max(BASE_SLOTS, P.situationalSlots or BASE_SLOTS) end
+  return BASE_SLOTS
+end
+
 function P:AreaSize(key)
   local size = self:Get("iconSize")
   local spacing = self:Get("rowSpacing")
-  if key == "target" then return size * 4 + spacing * 3, size end
-  return size * 3 + spacing * 2, size
+  local n = Slots(key)
+  return size * n + spacing * (n - 1), size
+end
+
+-- How much wider than its three-slot box the Situational area is (its own units): it grows left by this much.
+local function Growth(key)
+  if key ~= "situational" then return 0 end
+  return (Slots(key) - BASE_SLOTS) * (P:Get("iconSize") + P:Get("rowSpacing"))
 end
 
 function P:ApplyLayout()
@@ -39,9 +58,16 @@ function P:ApplyLayout()
     area:SetAlpha(self:Get("areas." .. key .. ".alpha"))
     area:SetSize(self:AreaSize(key))
     area:ClearAllPoints()
-    area:SetPoint("CENTER", self.anchor, "CENTER", self:Get("areas." .. key .. ".x") / scale,
+    area:SetPoint("CENTER", self.anchor, "CENTER", self:Get("areas." .. key .. ".x") / scale - Growth(key) / 2,
       self:Get("areas." .. key .. ".y") / scale)
   end
+end
+
+-- The Situational area's slot count changed (out of combat, from the reminders' build).
+function P:SetSituationalSlots(n)
+  if n == self.situationalSlots then return end
+  self.situationalSlots = n
+  if self.anchor and not self.InCombat() then self:ApplyLayout() end
 end
 
 local function Snap(value)
@@ -104,6 +130,8 @@ function P:BuildLayout()
     area.mover = NewMover(area, P.AREA_LABELS[key], function()
       local x, y = ScreenCenter(area)
       local ax, ay = ScreenCenter(anchor)
+      -- Back to the three-slot box's centre (see Growth), in screen units.
+      x = x + Growth(key) / 2 * area:GetEffectiveScale() / UIParent:GetEffectiveScale()
       P:Set("areas." .. key .. ".x", Snap(x - ax))
       P:Set("areas." .. key .. ".y", Snap(y - ay))
       P:ApplyLayout()

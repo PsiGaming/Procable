@@ -3,8 +3,8 @@
 -- TARGET AREA (P.Target): a row of your Shadow Word: Pain, Devouring Plague, Vampiric Embrace, Shadow Weaving (its
 -- stacks) and Holy Fire (its burn) that keeps its order and closes up. Yours only, unless a spell's "anyone's"
 -- setting is on.
--- RETICLE (P.Reticle, 2026-11-26): left arc Inner Fire's charges (the author's count: 20, unconfirmed for Forever; a
--- setting), drained by the game itself (Blizzard's stack bar); its colour and opacity are settings. Right arc:
+-- RETICLE (P.Reticle, 2026-11-26): left arc Inner Fire's charges (20: the author's count, and Forever's tables'
+-- ProcCharges for every rank, wago.tools wowf 2026-11-28; a setting), drained by the game itself (Blizzard's stack bar); its colour and opacity are settings. Right arc:
 -- Power Word: Shield, every class's now (Shield.lua).
 -- REMINDERS (P.Reminders): Power Word: Fortitude missing (Prayer of Fortitude counts), Inner Fire missing,
 -- Shadowform missing (Shadow), Divine Spirit missing (Prayer of Spirit counts), each only if you know the spell.

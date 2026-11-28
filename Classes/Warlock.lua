@@ -55,7 +55,7 @@ function M:BuildReticle()
   self.reticleSignature = signature
   P.Reticle.Clear(self)
   if enabled and name and next(ids) then
-    P.Reticle.AbsorbArc(self, "procable_warlock_sacrifice", 1, ids, "HELPFUL|PLAYER", color, { [name] = true }, alpha)
+    P.Reticle.AbsorbArc(self, "procable_warlock_sacrifice", 1, ids, "HELPFUL|PLAYER", color, alpha)
   end
 end
 

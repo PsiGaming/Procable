@@ -70,15 +70,56 @@ function A.SecondsFormatter(limit)
   return formatterCache[key] or nil
 end
 
--- The icon (as inline texture markup) with the time left below it, only below `window` seconds: seconds under a
--- minute, whole minutes (rounded up: "3m") above, with the game dividing by 60 itself (a "components" rule,
--- NumericRuleFormatterSharedDocumentation.lua).
+-- An icon inside a text (texture markup), cropped like Procable's other icons (0.08 to 0.92 of a 64-pixel icon:
+-- without it the icon's own border shows). `size` is the markup's stated size, see FittedSize.
+local function IconMarkup(icon, size)
+  return "|T" .. tostring(icon) .. ":" .. size .. ":" .. size .. ":0:0:64:64:5:59:5:59|t"
+end
+
+-- An icon in a text doesn't render at its stated size: the game scales it with the font (2026-11-28: the seal's
+-- countdown icon came out about 1.5 times the size of the "missing" icon beside it; ForeverAuras found the same in
+-- game and measures, SecretAuraSingle.lua's FitMarkup: the idea only, no code taken). So once per font size,
+-- out of combat, a plain hidden text of ours measures it: the stated size whose rendered width is closest to `size`.
+local fitted = {}
+local probe
+function A.FittedSize(icon, fontSize, size)
+  local key = fontSize .. ":" .. size
+  if fitted[key] then return fitted[key] end
+  if not probe then
+    probe = UIParent:CreateFontString(nil, "ARTWORK")
+    probe:SetAlpha(0)
+    probe:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
+  end
+  probe:SetFont(FONT, fontSize, "OUTLINE")
+  local function Width(n)
+    probe:SetText(IconMarkup(icon, n))
+    local ok, w = pcall(probe.GetStringWidth, probe)
+    if ok and type(w) == "number" and not P.IsSecret(w) and w > 0 then return w end
+  end
+  local best = size
+  local first = Width(size)
+  if first then
+    local guess = math.max(1, math.floor(size * size / first + 0.5))
+    local bestError = math.huge
+    for n = math.max(1, guess - 2), guess + 2 do
+      local w = Width(n)
+      if w and math.abs(w - size) < bestError then best, bestError = n, math.abs(w - size) end
+    end
+  end
+  probe:SetText("")
+  fitted[key] = best
+  return best
+end
+
+-- The icon (as inline texture markup, stated size `markupSize`) with the time left below it, only below `window`
+-- seconds: seconds under a minute, whole minutes (rounded up: "3m") above, with the game dividing by 60 itself (a
+-- "components" rule, NumericRuleFormatterSharedDocumentation.lua).
 -- `from` (optional): nothing below it either (the last seconds belong to a pulsing countdown, see Reminders.lua).
-function A.CountdownFormatter(icon, size, window, from)
+function A.CountdownFormatter(icon, markupSize, window, from)
   from = from or 0
-  local key = "c" .. tostring(icon) .. ":" .. size .. ":" .. window .. ":" .. from
+  local key = "c" .. tostring(icon) .. ":" .. markupSize .. ":" .. window .. ":" .. from
   if formatterCache[key] == nil then
-    local markup = "|T" .. tostring(icon) .. ":" .. size .. ":" .. size .. "|t\n"
+    local markup = IconMarkup(icon, markupSize) .. "\n"
     local seconds = { step = 1, rounding = RoundUp(), format = markup .. "%.0f" }
     local minutes = { format = markup .. "%.0fm", components = { { div = 60, step = 1, rounding = RoundUp() } } }
     local start = from > 0 and from or 0.05
@@ -215,6 +256,8 @@ A.Pulse = Pulse  -- also for the Paladin's overlapping-aura warning
 
 function A.AddCountdownSlot(container, key, filter, idSet, holder, size, window, icon, r, g, b, opts)
   opts = opts or {}
+  local fontSize = math.max(12, size * 0.5)
+  local markupSize = A.FittedSize(icon, fontSize, size)
   local ok, button = pcall(container.AddAuraSlot, container, key, filter, {
     initializeFrame = function(btn)
       P:Call("countdown slot " .. key, function()
@@ -223,12 +266,12 @@ function A.AddCountdownSlot(container, key, filter, idSet, holder, size, window,
         pcall(btn.ClearAllPoints, btn)
         pcall(btn.SetAllPoints, btn, holder)
         local text = btn:CreateFontString(nil, "OVERLAY")
-        text:SetFont(FONT, math.max(12, size * 0.5), "OUTLINE")
+        text:SetFont(FONT, fontSize, "OUTLINE")
         text:SetPoint("TOP", btn, "TOP", 0, 0)
         text:SetJustifyH("CENTER")
-        A.countdownParts[key] = { button = btn, text = text }
+        A.countdownParts[key] = { button = btn, text = text, markupSize = markupSize }
         if opts.pulse then pcall(Pulse, text) end  -- never at the cost of the countdown itself
-        local options = { textFormatter = A.CountdownFormatter(icon, size, window, opts.from) }
+        local options = { textFormatter = A.CountdownFormatter(icon, markupSize, window, opts.from) }
         local curve = A.SolidColor(r, g, b)
         if curve then options.textColor = { curve = curve, property = RemainingProperty() } end
         if options.textFormatter then pcall(btn.SetDurationText, btn, text, options) end
