@@ -300,7 +300,8 @@ local function LayoutSnapshot(slot, why)
     -- An aura with no end (a Paladin's aura) has expiration time 0.
     buffLeft = type(expires) == "number" and (expires == 0 and "no end" or Num(expires - GetTime()))
       or (expires or "missing"),
-    slotAlpha = Get(slot.frame, "GetAlpha"), slot = Rect(slot.frame), missingIcon = Rect(slot.icon),
+    slotAlpha = Get(slot.shown or slot.frame, "GetAlpha"), slot = Rect(slot.frame), missingIcon = Rect(slot.icon),
+    countdownPlace = slot.spot and Rect(slot.spot) or nil, countdownOpen = slot.open,
     missingClip = Rect(slot.clip), missingDisplay = Rect(slot.container), countdown = Countdowns(slot) })
 end
 

@@ -6,7 +6,7 @@ fire("ADDON_LOADED", "Procable"); fire("PLAYER_LOGIN"); fire("PLAYER_ENTERING_WO
 local function state()
   local out = {}
   for _, s in ipairs(P.Reminders.DebugSlots()) do
-    out[#out + 1] = s.debugKey .. "=" .. ((rawget(s.frame, "alpha") or 1) > 0 and "shown" or "hidden")
+    out[#out + 1] = s.debugKey .. "=" .. ((rawget(s.shown or s.frame, "alpha") or 1) > 0 and "shown" or "hidden")
   end
   return table.concat(out, " ")
 end
@@ -121,7 +121,7 @@ end
 -- Paladin: no aura of yours, in combat only; any of your auras clears it (your own only); the icon is the first free
 -- aura in the order (Devotion solo), not the last one cast.
 if CLASS == "PALADIN" then
-  local function aura() local t = {} for _, s in ipairs(P.Reminders.DebugSlots()) do if s.reminder.key == "aura" then t[#t+1] = s.debugKey .. "=" .. ((rawget(s.frame, "alpha") or 1) > 0 and "shown" or "hidden") end end return table.concat(t, " ") end
+  local function aura() local t = {} for _, s in ipairs(P.Reminders.DebugSlots()) do if s.reminder.key == "aura" then t[#t+1] = s.debugKey .. "=" .. ((rawget(s.shown or s.frame, "alpha") or 1) > 0 and "shown" or "hidden") end end return table.concat(t, " ") end
   local one
   for _, s in ipairs(SLOTS) do if s.key == "procable_reminder_aura" then one = s end end
   local ids = {} for id in pairs(one.options and one.options.candidateFilters.includeSpellIDs or {}) do ids[#ids + 1] = id end table.sort(ids)

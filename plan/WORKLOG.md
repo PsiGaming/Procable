@@ -2,6 +2,15 @@
 
 What was done and released when. Newest first. The current design is in `DESIGN.md`; this file is history.
 
+## 2026-11-28: `0.1-test.12` published (the row safe in combat, countdown places, shield watcher fix)
+
+**Released:** `v0.1-test.12` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release. From the author's Druid debug file of test.11 (2026-11-28):
+- **214 errors from the shield arc's buff watcher** (test.10): it tested `isFullUpdate`, which the game hides in combat. Hidden details now count as "not known".
+- **86 errors from the Situational row in combat** (test.11): each reminder hung from the game's countdown text, which the game locks, so Procable's frames became "forbidden" in combat and reminders couldn't be shown or hidden (Thorns per form, target changes). Now nothing hangs from the game's parts, and each item's opacity is its own plain frame.
+- **Countdowns in the row** (the author: a buff running out is a buff that's there): each reminder has a countdown place of Procable's own, opened for the buff's last seconds from its end time (read out of combat, timers), closed at once when the game gives the countdown a new buff (yours or someone else's) or when the fight ends. The test.11 spacer texture is gone.
+- The rest of that file: no Power Word: Shield landed on the Druid after test.10 (the shield arc still untested in combat); the game accepted the "new shield" hook; a burst of rebuilds at 17:59 was the author dragging option sliders (each step rebuilds, 13-47 ms).
+- Debug: `renewed` (the new-buff signal fired), `rowMoveRefused` (the game refused moving the row in combat), layout entries' countdown place.
+
 ## 2026-11-28: `0.1-test.11` published (the Situational row closes up)
 
 **Released:** `v0.1-test.11` (GitHub pre-release). Tested with stubbed WoW functions only (new scenario `row.lua`, which resolves the row's anchors with the widths the game would give); **not yet seen in game** at release.

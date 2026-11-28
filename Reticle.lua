@@ -212,9 +212,20 @@ end
 
 -- A buff added to you (also in combat, where which one is hidden): if the total changed in the same moment, that
 -- change was a shield landing (the two events may come in either order).
+-- The event's details may be hidden in combat (2026-11-28, test.10/11: "boolean test on a secret boolean value" on
+-- isFullUpdate, 214 times on a Druid), so a hidden detail counts as "not known": no top from it.
+local function Plain(value)
+  if value == nil or P.IsSecret(value) then return nil end
+  return value
+end
+
 local function OnAura(_, _, info)
   if #absorbArcs == 0 then return end
-  local added = info == nil or info.isFullUpdate or (type(info.addedAuras) == "table" and #info.addedAuras > 0)
+  local added = info == nil
+  if not added then
+    local list = Plain(info.addedAuras)
+    added = Plain(info.isFullUpdate) == true or (type(list) == "table" and #list > 0)
+  end
   if not added then return end
   local now = GetTime()
   absorb.addedAt = now

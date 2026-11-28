@@ -55,6 +55,7 @@ function Obj.method(self, k, ...)
   end
   if k == "ClearAllPoints" then rawset(self, "points", {}); return end
   if k == "SetSize" then rawset(self, "w", a[1]); rawset(self, "h", a[2]); return end
+  if k == "SetWidth" then rawset(self, "w", a[1]); return end
   if k == "RegisterEvent" or k == "RegisterUnitEvent" then self.events[a[1]] = true; REGISTERED = REGISTERED or {}; if not rawget(self, "reg") then rawset(self, "reg", true); REGISTERED[#REGISTERED+1] = self end; return end
   -- slider template
   if k == "Init" then rawset(self, "value", a[1]); rawset(self, "range", { a[2], a[3] }); return end
