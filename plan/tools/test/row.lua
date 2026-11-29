@@ -17,9 +17,14 @@ local counting = {}  -- which reminders' countdowns are counting (their buff is 
 local widthOf = {}   -- frame -> function giving its width
 local function Points(f) return rawget(f, "points") or {} end
 local X
+-- A frame of no width has no position in the game, nor has anything hung from it (test.12/13: no missing icons);
+-- every frame the row resolves through is counted when it has no width.
+local zeroWidth = 0
 local function Width(f)
-  if widthOf[f] then return widthOf[f]() end
-  return rawget(f, "w") or 0
+  local w
+  if widthOf[f] then w = widthOf[f]() else w = rawget(f, "w") or 0 end
+  if w == 0 and f ~= area then zeroWidth = zeroWidth + 1 end
+  return w
 end
 local function Right(f)
   local p = Points(f)
@@ -108,3 +113,4 @@ end
 INCOMBAT = false; fire("PLAYER_REGEN_ENABLED"); ADVANCE(NOW + 20)
 for key in pairs(up) do up[key] = nil end
 print("fight over, nothing up:", Show())
+print("frames of no width the row hung from (must be 0):", zeroWidth)

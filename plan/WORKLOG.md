@@ -2,6 +2,12 @@
 
 What was done and released when. Newest first. The current design is in `DESIGN.md`; this file is history.
 
+## 2026-11-28: `0.1-test.14` published (missing-buff icons back)
+
+**Released:** `v0.1-test.14` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release.
+- **No missing-buff icons since test.12** (the author's test of test.13, buffs clicked off; debug files of test.12 and test.13): every part of a reminder had no position (`left=nil`) unless its countdown place was open. The place had no width while closed, and the game gives a frame of no width, and everything hung from it, no position at all, so the missing icon and every reminder after it weren't drawn. The place now always has its full size; while closed, the missing icon hangs from the item's start instead. `row.lua` now counts frames of no width in the row (2 on test.13's code, 0 now).
+- Also seen in those files (not fixed yet): loading Procable takes 340-420 ms at login (it was 80-100 ms).
+
 ## 2026-11-28: `0.1-test.13` published (stuck rebuff countdown, slower pulse)
 
 **Released:** `v0.1-test.13` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release. From the author's test of test.12 (Druid, debug file 2026-11-28, no errors):

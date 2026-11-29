@@ -119,8 +119,9 @@ end
 --   * a reminder's "missing" icon: the clip around it (P.Auras.AddMissingIcon) has the icon's width plus the gap
 --     while the buff is missing and none while it's up (its margin is half the gap, so the edges meet exactly);
 --   * its rebuff countdown (the buff is up then): the game draws it in the item's countdown place, Procable's own
---     frame before the missing icon, one slot wide from the start of the buff's last seconds to its end and no
---     width otherwise. The game won't tell the layout when a buff's last seconds start, so Procable times it from the
+--     frame (one slot) at the item's start; from the start of the buff's last seconds to its end the missing icon's
+--     square hangs left of it (so the place takes room), otherwise at the item's start (the place takes none; no
+--     frame of no width, test.14). The game won't tell the layout when a buff's last seconds start, so Procable times it from the
 --     buff's end time, read out of combat (2026-11-28, test.12; the author: a buff running out is a buff that's
 --     there). The place closes at once when the game gives the countdown a new buff (yours or someone else's,
 --     R.Renewed), else after the fight. Nothing hangs from the game's countdown text: the game locks it, and in
@@ -220,13 +221,16 @@ function R.Build()
       -- Frames anchored to the game's sized displays opt out of untrusted layout scripts (see AddMissingIcon).
       local anchor = CreateFrame("Frame", nil, shown, "DisableUntrustedLayoutScriptsTemplate")
       anchor:SetSize(1, 1)
-      -- The countdown's place: no width until the buff's last seconds start (R.Update), then one slot.
+      -- The countdown's place: always one slot (icon and gap) at the item's start. The missing icon's square hangs
+      -- from the item's start while the place is closed and from the place's left edge while it's open (the buff's
+      -- last seconds, R.Update). Never a frame of no width: the game gives such a frame, and everything hung from
+      -- it, no position at all, so nothing showed (2026-11-28, test.12/13: no missing icons unless a countdown ran).
       local spot = CreateFrame("Frame", nil, shown, "DisableUntrustedLayoutScriptsTemplate")
-      spot:SetSize(0, size)
+      spot:SetSize(size + spacing, size)
       spot:SetPoint("TOPRIGHT", anchor, "TOPRIGHT", 0, 0)
       local holder = CreateFrame("Frame", nil, shown, "DisableUntrustedLayoutScriptsTemplate")
       holder:SetSize(size, size)
-      holder:SetPoint("TOPRIGHT", spot, "TOPLEFT", 0, 0)
+      holder:SetPoint("TOPRIGHT", anchor, "TOPRIGHT", 0, 0)
       local reminder, chosen = d.reminder, d.chosen
       local icon
       local key = "procable_reminder_" .. reminder.key
@@ -388,7 +392,14 @@ function R.Update()
     local open = slot.expires ~= nil and now >= slot.expires - slot.warn and now < slot.expires
     if slot.open ~= open then
       slot.open = open
-      Moved(pcall(slot.spot.SetWidth, slot.spot, open and (P:Get("iconSize") + P:Get("rowSpacing")) or 0))
+      Moved(pcall(function()
+        slot.frame:ClearAllPoints()
+        if open then
+          slot.frame:SetPoint("TOPRIGHT", slot.spot, "TOPLEFT", 0, 0)
+        else
+          slot.frame:SetPoint("TOPRIGHT", slot.anchor, "TOPRIGHT", 0, 0)
+        end
+      end))
     end
     if at then Moved(pcall(Place, slot.anchor, at)) end
     if show then at = slot.edge end
