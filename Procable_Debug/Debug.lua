@@ -27,10 +27,13 @@
 --            how many aura and target events came for party members' targets, how many "absorb changed" events
 --            came for you, the highest nameplate number in the fight and the nameplate displays made then,
 --            Procable's (and this addon's) cost from Blizzard's addon profiler
---   absorbTop  each time a shield arc's top (its full amount) was set: how it was found, and whether the total was
---            hidden then
---   absorbSetup  when a shield arc's display is made: whether the game took its "new shield" animation, and where
---            the absorb total comes from (the game's calculator, or the plain total)
+--            and how many writes to the shield arcs the game refused in the fight (with the first refusal's message),
+--            and what your own aura events said about added auras (none / hidden / readable: whether "a buff was
+--            added" can be told in combat)
+--   absorbTop  each time a shield arc's 100% was set (a shield landed): what showed it (your cast, a shield added,
+--            a buff added in combat)
+--   absorbSetup  when a shield arc's display is made: which arc, and whether the game's heal prediction calculator
+--            exists
 -- It never records your character's name; only a profile you copied for one character carries that name (the file
 -- stays on your computer; send it to the author yourself).
 
@@ -361,7 +364,8 @@ local handlers = {
   end,
   PLAYER_REGEN_DISABLED = function()
     fight = { start = GetTime(), added = 0, removed = 0, plateGUID = {}, partyTargetAura = 0, partyTargetChanged = 0,
-      absorbChanged = 0, highestPlate = 0 }
+      absorbChanged = 0, highestPlate = 0, auraAdded = { none = 0, hidden = 0, readable = 0 } }
+    if P.Reticle and P.Reticle.DebugRefused then P.Reticle.DebugRefused() end
   end,
   UNIT_ABSORB_AMOUNT_CHANGED = function(unit)
     if fight and unit == "player" then fight.absorbChanged = fight.absorbChanged + 1 end
@@ -369,10 +373,13 @@ local handlers = {
   PLAYER_REGEN_ENABLED = function()
     if fight then
       local inGroup = IsInGroup and IsInGroup() or false
+      local refused, refusedMessage
+      if P.Reticle and P.Reticle.DebugRefused then refused, refusedMessage = P.Reticle.DebugRefused() end
       Add("fight", { seconds = GetTime() - fight.start, nameplatesAdded = fight.added,
         nameplatesRemoved = fight.removed, profiler = Profiler(), addedPlateGUID = fight.plateGUID,
         inGroup = inGroup, partyTargetAuraEvents = inGroup and fight.partyTargetAura or nil,
         partyTargetChanges = inGroup and fight.partyTargetChanged or nil, absorbChanged = fight.absorbChanged,
+        absorbRefused = refused, absorbRefusedMessage = refusedMessage, playerAuraAdded = fight.auraAdded,
         highestPlate = fight.highestPlate, ccPlates = P.CrowdControl and (P.CrowdControl.DebugPlates()) or nil })
       fight = nil
     end
@@ -404,9 +411,15 @@ local handlers = {
   UNIT_TARGET = function(unit) if fight and PARTY[unit] then fight.partyTargetChanged = fight.partyTargetChanged + 1 end end,
   PLAYER_TARGET_CHANGED = function() Auras("target", "HARMFUL|PLAYER") end,
   -- Every unit's aura events (also to count those for a party member's target, if the game sends any).
-  UNIT_AURA = function(unit)
+  UNIT_AURA = function(unit, info)
     if unit == "target" then Auras("target", "HARMFUL|PLAYER")
     elseif unit == "player" then
+      if fight then
+        local added  -- maybe hidden: never tested, only its type read
+        if type(info) == "table" then added = info.addedAuras end
+        local shape = type(added) == "nil" and "none" or (P.IsSecret(added) and "hidden" or "readable")
+        fight.auraAdded[shape] = fight.auraAdded[shape] + 1
+      end
       Auras("player", "HELPFUL")
       CheckLayout()
     elseif fight and PARTY_TARGETS[unit] then fight.partyTargetAura = fight.partyTargetAura + 1 end

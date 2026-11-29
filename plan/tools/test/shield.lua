@@ -16,8 +16,13 @@ end
 local function shown()
   local s = arc()
   if not s then return "no arc" end
-  local holder = rawget(s.container, "parent")
-  return (rawget(holder, "alpha") or 1) > 0 and "shown" or "hidden"
+  -- Hidden when any frame the arc's display sits in has opacity 0.
+  local frame = rawget(s.container, "parent")
+  while frame do
+    if (rawget(frame, "alpha") or 1) <= 0 then return "hidden" end
+    frame = rawget(frame, "parent")
+  end
+  return "shown"
 end
 local function rebuild() wipe(SLOTS); P:BuildClass() end
 

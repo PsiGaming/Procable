@@ -411,22 +411,24 @@ end
 -- Frames anchored to a container with an aura group must opt out of untrusted layout scripts
 -- (DisableUntrustedLayoutScriptsTemplate, Blizzard_SharedXMLBase/ForbiddenAspectTemplates.xml), so the clip uses
 -- that template, and draw() creates its content in the clip (never re-parented into it). Returns container, clip.
-function A.AddMissingIcon(unit, holder, key, filter, idSet, size, margin, draw)
+-- A container pinned to `holder` by its top left corner (plus `x`, `y`) holding one invisible aura group:
+-- Blizzard sizes it `width` x `height` while an aura matching `filter` and `idSet` is on `unit`, next to nothing
+-- without one. Returns the container, or nil.
+local function SizingContainer(unit, holder, key, filter, idSet, width, height, x, y)
   local ok, container = pcall(CreateFrame, "AuraContainer", nil, holder, "CustomAuraContainerTemplate")
   if not ok or not container or not container.AddAuraGroup then
     P:Print("Blizzard's aura display isn't available on this client; auras can't be shown.")
     return nil
   end
-  container:SetPoint("TOPLEFT", holder, "TOPLEFT")
+  container:SetPoint("TOPLEFT", holder, "TOPLEFT", x or 0, y or 0)
   pcall(container.SetUnit, container, unit)
-  local width = size + 1 + 2 * margin
   local added, err = pcall(container.AddAuraGroup, container, key, filter, {
     maxFrameCount = 1,
     candidateFilters = { includeSpellIDs = idSet },
-    layout = { elementWidth = width, elementHeight = size },
+    layout = { elementWidth = width, elementHeight = height },
     initializeFrame = function(b)
       pcall(b.EnableMouse, b, false)
-      pcall(b.SetSize, b, width, size)
+      pcall(b.SetSize, b, width, height)
       HideDefaultIcon(b)
     end,
   })
@@ -436,11 +438,36 @@ function A.AddMissingIcon(unit, holder, key, filter, idSet, size, margin, draw)
     return nil
   end
   pcall(container.SetEnabled, container, true)
+  return container
+end
+
+function A.AddMissingIcon(unit, holder, key, filter, idSet, size, margin, draw)
+  local container = SizingContainer(unit, holder, key, filter, idSet, size + 1 + 2 * margin, size)
+  if not container then return nil end
   local clip = CreateFrame("Frame", nil, holder, "DisableUntrustedLayoutScriptsTemplate")
   clip:SetClipsChildren(true)
   clip:EnableMouse(false)
   clip:SetPoint("TOPLEFT", container, "TOPRIGHT", -1 - margin, margin)
   clip:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", margin, -margin)
+  clip:SetFrameLevel(holder:GetFrameLevel() + 1)
+  draw(clip)
+  return container, clip
+end
+
+-- The reverse of a missing icon: what draw(clip) creates inside a clipping frame shows only while an aura matching
+-- `filter` and `idSet` is on `unit`, within `holder`'s rectangle (`width` x `height`). The sizing container starts
+-- one pixel left of and above `holder` and is one pixel bigger than it while the aura is present; the clip covers the
+-- container less that pixel, so it is exactly `holder` with the aura present and has no size without it. Same rules
+-- as AddMissingIcon: the clip uses DisableUntrustedLayoutScriptsTemplate, and draw() creates its content in it.
+-- Returns container, clip.
+function A.AddPresentClip(unit, holder, key, filter, idSet, width, height, draw)
+  local container = SizingContainer(unit, holder, key, filter, idSet, width + 1, height + 1, -1, 1)
+  if not container then return nil end
+  local clip = CreateFrame("Frame", nil, holder, "DisableUntrustedLayoutScriptsTemplate")
+  clip:SetClipsChildren(true)
+  clip:EnableMouse(false)
+  clip:SetPoint("TOPLEFT", container, "TOPLEFT", 1, -1)
+  clip:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT")
   clip:SetFrameLevel(holder:GetFrameLevel() + 1)
   draw(clip)
   return container, clip

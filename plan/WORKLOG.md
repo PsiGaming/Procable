@@ -2,6 +2,19 @@
 
 What was done and released when. Newest first. The current design is in `DESIGN.md`; this file is history.
 
+## 2026-11-29: `0.1-test.17` published (shield arc rebuilt, grid on whole pixels, Dominos-style minimap button)
+
+**Released:** `v0.1-test.17` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release.
+
+From the author's test of test.16 (debug file 2026-11-29: no errors; login builds 20-33 ms, down from 270-470 ms) and the report that Power Word: Shield's arc still didn't move in combat:
+- **Cause**, from Blizzard's Forever source: the game closes every aura button, and everything in it, to addon code while auras are hidden (`DenyTaintedAccessWhenAurasAreSecret`, applied after `initializeFrame`). The arc's bar was made inside the shield's aura button, so every write in combat was refused, silently (`pcall`), since test.09.
+- **The arc is now Procable's own bar**, read as SUF reads absorbs (one calculator read, healer "player", on the absorb and health events plus SUF's half-second refresh in fights), **full when a shield lands and draining as it absorbs** (the author rejected a first version scaled against maximum health, SUF's way). Its 100% is the total at a landing: your or your pet's cast of the shield, a shield added out of combat, or any aura added in combat, each together with the total changing within 0.2 s. The new-shield animation hook is gone (it never fired, not even out of combat, in the 2026-11-29 file). Before any landing is seen, the 100% is your maximum health.
+- **Shown only while its own shield is on you:** a clip that Blizzard's aura display sizes from that shield (`P.Auras.AddPresentClip`, the reverse of the missing icon's clip).
+- **Minimap button** (the author: "exactly how Dominos does it"): left-click locks or unlocks the layout, right-click opens the options (was: left-click options).
+- **Alignment grid on the author's 1798 x 1012 laptop**: many horizontal lines still missing (UI scale off on both screens). 2026-11-28's fix placed each line by its centre on a whole pixel, so a one-pixel line had its edges on half pixels and the game's pixel snapping drew it 0 or 2 pixels thick. Now each line is placed by both edges on whole pixels counted from the screen's edge; new scenario `grid.lua`.
+- **Tests:** the stubs now refuse writes into aura buttons in combat, as the game does; `audit.lua` sends absorb and health events in its fight and counts such writes (the old arc: 5 on a Priest, 10 on a Warlock; now 0 for all six classes). `v3.lua` rewritten for the new arc.
+- **Debug:** `absorbTop` says what showed each landing; fights record `absorbRefused` (writes to the arcs the game refused, and the first message) and `playerAuraAdded` (your aura events in the fight: added auras none / hidden / readable, to see whether "an aura was added" can be told in combat); `absorbSetup` says which arc and whether the calculator exists.
+
 ## 2026-11-28: `0.1-test.16` published (lighter crowd control, Inner Fire in dungeons, Paladin options)
 
 **Released:** `v0.1-test.16` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release.

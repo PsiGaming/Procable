@@ -782,6 +782,11 @@ function P:ToggleOptions()
   window:SetShown(not window:IsShown())
 end
 
+function P:ShowOptions()
+  if not window then CreateWindow() end
+  window:Show()
+end
+
 ---------------------------------------------------------------------------
 -- Blizzard's Options > AddOns
 ---------------------------------------------------------------------------

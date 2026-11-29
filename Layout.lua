@@ -185,6 +185,13 @@ local function BuildGrid()
   for _, line in ipairs(grid.lines) do line:Hide() end
   local size = P:GetGlobal("grid.size")
   local w, h = UIParent:GetSize()
+  -- Each line is one screen pixel thick, placed by both its edges on whole pixels counted from the screen's left or
+  -- bottom edge. A line placed by its centre on a whole pixel has its edges on half pixels, and the game's snapping
+  -- to the pixel grid then draws it 0 or 2 pixels thick depending on rounding: on a screen where a UI unit isn't a
+  -- whole number of pixels (1798 x 1012) many lines vanished.
+  local physicalWidth, physicalHeight = GetPhysicalScreenSize()
+  local px = h / physicalHeight  -- one screen pixel in UI units (the grid covers the whole screen)
+  local centreX, centreY = math.floor(physicalWidth / 2), math.floor(physicalHeight / 2)
   local used = 0
   local function Line(vertical, offset, center)
     used = used + 1
@@ -195,19 +202,14 @@ local function BuildGrid()
     end
     line:ClearAllPoints()
     if center then line:SetColorTexture(1, 0.72, 0.2, 0.6) else line:SetColorTexture(1, 1, 1, 0.12) end
-    -- Whole screen pixels (Blizzard's PixelUtil, as Dominos' grid does): a 1-unit line at an offset that falls
-    -- between pixels rounds to nothing on screens where a UI unit isn't a whole number of pixels (the author's
-    -- laptop, a non-standard aspect ratio: many horizontal lines missing, 2026-11-28). Offsets snap to a pixel,
-    -- the thickness is at least one pixel.
-    local SetPoint = PixelUtil and PixelUtil.SetPoint or function(region, ...) region:SetPoint(...) end
     if vertical then
-      SetPoint(line, "TOP", grid, "TOP", offset, 0)
-      SetPoint(line, "BOTTOM", grid, "BOTTOM", offset, 0)
-      if PixelUtil then PixelUtil.SetWidth(line, 1, 1) else line:SetWidth(1) end
+      local x = (centreX + math.floor(offset / px + 0.5)) * px
+      line:SetPoint("TOPLEFT", grid, "TOPLEFT", x, 0)
+      line:SetPoint("BOTTOMRIGHT", grid, "BOTTOMLEFT", x + px, 0)
     else
-      SetPoint(line, "LEFT", grid, "LEFT", 0, offset)
-      SetPoint(line, "RIGHT", grid, "RIGHT", 0, offset)
-      if PixelUtil then PixelUtil.SetHeight(line, 1, 1) else line:SetHeight(1) end
+      local y = (centreY + math.floor(offset / px + 0.5)) * px
+      line:SetPoint("BOTTOMLEFT", grid, "BOTTOMLEFT", 0, y)
+      line:SetPoint("TOPRIGHT", grid, "BOTTOMRIGHT", 0, y + px)
     end
     line:Show()
   end

@@ -15,10 +15,28 @@ Obj.__index = function(t, k)
   if CHILD[k] then local f = new("child"); rawset(t, k, f); return f end
   return function(self, ...) return Obj.method(self, k, ...) end
 end
+-- The game's rule (Blizzard_AuraContainerFrameProviders.lua): after initializeFrame, each aura button gets
+-- DenyTaintedAccessWhenAurasAreSecret, so in combat addon code may not change the button or anything in it.
+local DENIED = { SetValue = true, SetMinMaxValues = true, SetAlpha = true, SetStatusBarColor = true, SetShown = true,
+  Show = true, Hide = true, SetPoint = true, SetAllPoints = true, ClearAllPoints = true, SetSize = true }
+local function InsideAuraButton(o)
+  while o do
+    if rawget(o, "restricted") then return true end
+    o = rawget(o, "parent")
+  end
+  return false
+end
 function Obj.method(self, k, ...)
   local a = {...}
   local calls = rawget(self, "calls"); calls[k] = (calls[k] or 0) + 1
-  if k == "CreateFontString" or k == "CreateTexture" or k == "CreateMaskTexture" then return new(k) end
+  if INCOMBAT and DENIED[k] and InsideAuraButton(self) then
+    DENIEDCALLS = DENIEDCALLS or {}
+    DENIEDCALLS[#DENIEDCALLS + 1] = k .. " on " .. tostring(rawget(self, "kind")) .. ": " .. debug.traceback("", 2):gsub("\n", " | "):sub(1, 300)
+    error("Attempt to access forbidden object from code tainted by an AddOn (" .. k .. ")")
+  end
+  if k == "CreateFontString" or k == "CreateTexture" or k == "CreateMaskTexture" then
+    local region = new(k); rawset(region, "parent", self); return region
+  end
   if k == "CreateAnimationGroup" or k == "CreateAnimation" then return new(k) end
   -- The game plays these when it assigns a new aura to the button (a test plays them with PLAYASSIGNED).
   if k == "AddAuraAssignedAnimation" then ASSIGNED = ASSIGNED or {}; ASSIGNED[#ASSIGNED+1] = a[1]; return end
@@ -83,7 +101,9 @@ function Obj.method(self, k, ...)
     SLOTS = SLOTS or {}
     local b = new("AuraButton")
     SLOTS[#SLOTS+1] = { container = self, method = k, key = a[1], filter = a[2], options = a[3], button = b }
+    rawset(b, "parent", self)
     if a[3] and a[3].initializeFrame then a[3].initializeFrame(b) end
+    rawset(b, "restricted", true)
     return b
   end
   if k == "SetDurationText" then rawset(self, "durationText", a[2]); return end
@@ -110,6 +130,8 @@ UISpecialFrames = {}
 STANDARD_TEXT_FONT = "font"
 NOW = 1000
 function GetTime() return NOW end
+PHYSICAL = { 1920, 1080 }  -- the screen in pixels (grid.lua sets others)
+function GetPhysicalScreenSize() return PHYSICAL[1], PHYSICAL[2] end
 TIMERS = {}
 C_Timer = {
   After = function(s, fn) TIMERS[#TIMERS+1] = { at = NOW + s, fn = fn } end,
@@ -204,8 +226,9 @@ function UnitGetTotalAbsorbs() return ABSORB end
 -- The heal prediction calculator (what SUF reads); NOCALC = true makes it missing.
 function CreateUnitHealPredictionCalculator()
   if NOCALC then error("no calculator") end
-  return { GetTotalDamageAbsorbs = function() return ABSORB end }
+  return { GetTotalDamageAbsorbs = function() return ABSORB end, GetMaximumHealth = function() return MAXHEALTH end }
 end
+MAXHEALTH = 1000
 function UnitGetDetailedHealPrediction() end
 function PLAYASSIGNED() for _, g in ipairs(ASSIGNED or {}) do FIRE(g, "OnPlay") end end
 function GetShapeshiftForm() return FORM end

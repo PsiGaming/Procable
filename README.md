@@ -31,7 +31,7 @@ Profiles: every character starts on **Universal** (the same layout for every cla
 
 ## Commands
 
-- `/pro` or `/procable` (also `/pro settings`, `/pro options`): the options window, also under Options > AddOns > Procable, and on the minimap button
+- `/pro` or `/procable` (also `/pro settings`, `/pro options`): the options window, also under Options > AddOns > Procable, and on the minimap button (right-click; left-click locks or unlocks the layout)
 - `/pro unlock`, `/pro lock`: move the anchor and the areas
 - `/pro reset`: positions back to the defaults
 
