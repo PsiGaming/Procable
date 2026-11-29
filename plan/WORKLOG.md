@@ -2,6 +2,20 @@
 
 What was done and released when. Newest first. The current design is in `DESIGN.md`; this file is history.
 
+## 2026-11-28: `0.1-test.16` published (lighter crowd control, Inner Fire in dungeons, Paladin options)
+
+**Released:** `v0.1-test.16` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release.
+
+From the author's test of test.15 (Druid and Paladin, debug file 2026-11-28: no errors; seal in combat, blessing reminder and its learned icon, Thorns' countdown place all as designed):
+- Paladin: **"No aura shows"** dropdown: "In combat only" (default) or "Outside rest areas" (also out of combat, not in cities, inns or at a campfire).
+- Paladin: **one generic no-seal icon** for every spec, black and white (Pally Seal Cooldowns' missing-seal icon, `Spell_Holy_SealOfMight` desaturated, also Procable's minimap icon); Holy's seal setting and the per-spec seal choice removed.
+- **Crowd control, far fewer buttons** (the author: "MASSIVELY inefficient"; DESIGN.md §2 guidelines 2 and 3 already asked for it): one aura slot (one button) per unit and category instead of an aura group (the game makes 10 buttons for every group up front); a new CC spell changes the displays' lists in place instead of rebuilding all of them; nameplate displays made on demand (15 at login, 5 more at a time out of combat, up to 40). Login, stubs: Paladin 510 → 107 buttons, Warlock 894 → 88. Same practice as ForeverAuras (a slot for any display that draws one aura).
+- **Options sliders**: one rebuild when the slider rests (0.3 s after the last change) instead of one per step (about 100 rebuilds in 20 s in test.15's file; each reminder rebuild leaves its old displays behind, hidden).
+- **Priest: Inner Fire's rules** (a Priest tester: rebuffing mid-healing costs the mana needed for heals): "Inner Fire shows" in combat only (default) or outside rest areas; "Different rules in dungeons and raids" (on by default) with its own choice there: out of combat only (default), in combat only, or always; the countdown follows it. Reminders now take a general `when` rule ("combat", "outside", "out", "always"). New test scenario `innerfire.lua`.
+- **Position sliders** move up to ±100 per push (was ±200); **holding a slider's − / + repeats** (after 0.5 s, 8 steps a second).
+- Code comments no longer carry dates or who decided (the author's request); those stay in the plan docs. New comments follow it; older ones are cleaned when their code is touched.
+- **Debug**: each build's parts (class widgets, target row, reminders, crowd control, shield) in ms, nameplate displays made (`ccPlates` entries) and the highest nameplate number per fight.
+
 ## 2026-11-28: `0.1-test.15` published (Paladin: seal and everything after it back)
 
 **Released:** `v0.1-test.15` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release. From the author's test of test.14 (Warlock and Druid reminders back and growing left; Paladin "totally broken"; debug file 2026-11-28):

@@ -39,25 +39,25 @@ for _, f in ipairs(FRAMES) do
 end
 print("From others boxes:", total, "on their spell's line:", same)
 
--- Position sliders: one push moves up to 200, release springs back to the middle; − / + move by 1.
+-- Position sliders: one push moves up to 100 either way, release springs back to the middle; − / + move by 1.
 local nudge
 for _, f in ipairs(FRAMES) do
   local r = rawget(f, "range")
-  if rawget(f, "template") == "MinimalSliderWithSteppersTemplate" and r and r[1] == -200 then nudge = f; break end
+  if rawget(f, "template") == "MinimalSliderWithSteppersTemplate" and r and r[1] == -100 then nudge = f; break end
 end
 local slider = rawget(nudge, "Slider")
 print("defaults: situational", P:Get("areas.situational.x"), P:Get("areas.situational.y"), "scale", P:Get("areas.situational.scale"))
 print("first position slider: range", rawget(nudge, "range")[1], rawget(nudge, "range")[2], "anchor.x", P:Get("anchor.x"))
-FIRE(slider, "OnMouseDown"); nudge:SetValue(150); nudge:SetValue(200)
-print("dragging +200: anchor.x", P:Get("anchor.x"), "slider", rawget(nudge, "lastValue"))
+FIRE(slider, "OnMouseDown"); nudge:SetValue(50); nudge:SetValue(100)
+print("dragging +100: anchor.x", P:Get("anchor.x"), "slider", rawget(nudge, "lastValue"))
 FIRE(slider, "OnMouseUp")
 print("released: anchor.x", P:Get("anchor.x"), "slider back to", rawget(nudge, "lastValue"))
-FIRE(slider, "OnMouseDown"); nudge:SetValue(200); FIRE(slider, "OnMouseUp")
+FIRE(slider, "OnMouseDown"); nudge:SetValue(100); FIRE(slider, "OnMouseUp")
 print("second push: anchor.x", P:Get("anchor.x"))
 nudge:SetValue(1)
 print("+ button: anchor.x", P:Get("anchor.x"), "slider", rawget(nudge, "lastValue"))
-for _ = 1, 3 do FIRE(slider, "OnMouseDown"); nudge:SetValue(200); FIRE(slider, "OnMouseUp") end
-print("three more pushes, clamped at 800:", P:Get("anchor.x"))
+for _ = 1, 7 do FIRE(slider, "OnMouseDown"); nudge:SetValue(100); FIRE(slider, "OnMouseUp") end
+print("seven more pushes, clamped at 800:", P:Get("anchor.x"))
 P:Set("anchor.x", 0); P:SyncOptions()
 
 -- Enemy nameplates: the checkbox switches the game's setting, out of combat at once, in combat after the fight.

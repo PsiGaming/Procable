@@ -22,9 +22,10 @@
 -- warn = seconds (the rebuff warning's default), settingKey (share another reminder's settings) }, or instead of
 -- nameIDs / alsoNameIDs: choices = { { key, nameIDs, alsoNameIDs }, ... } (one of several buffs: see Chosen), and
 -- anyChoice = true when any choice being up counts (see R.Build); combat = true: only in combat (short buffs;
--- rest areas don't matter), afterCombat = seconds it stays after the fight (2026-11-28, the author); short = true
--- for a buff of 4 minutes or less (Ice Barrier): its rebuff countdown never pulses; ownOnly = true: only your own
--- cast counts (a Paladin's aura).
+-- rest areas don't matter; or a function deciding it, e.g. a setting: the Paladin's aura), when = a function
+-- returning "combat", "outside", "out" or "always" (instead of `combat`; see When: Inner Fire's rules, dungeons
+-- included), afterCombat = seconds it stays after the fight; short = true for a buff of 4 minutes or less (Ice
+-- Barrier): its rebuff countdown never pulses; ownOnly = true: only your own cast counts (a Paladin's aura).
 -- Settings: classes.<CLASS>.reminders.<key>.enabled and .warn.
 
 local _, P = ...
@@ -154,7 +155,14 @@ end
 
 -- Out of combat (from the class module's Build): one item per reminder that's on and known. Blizzard's displays
 -- are only rebuilt when something they depend on changed.
+local BuildReminders
 function R.Build()
+  local start = P:Now()
+  BuildReminders()
+  P:BuildPart("reminders", start)  -- its share of the build, for the debug companion
+end
+
+BuildReminders = function()
   if not list or P.InCombat() then return end
   local size, spacing = P:Get("iconSize"), P:Get("rowSpacing")
   local due, parts = {}, { tostring(size), tostring(spacing), tostring(PulseSeconds()) }
@@ -353,6 +361,33 @@ local function InCombatWindow(reminder)
   return reminder.afterCombat ~= nil and fightEnded ~= nil and GetTime() - fightEnded < reminder.afterCombat
 end
 
+-- In a dungeon or raid: read on entering the world and on zone changes (it doesn't change mid-fight), so a fight
+-- never needs it. nil until known.
+local inInstance
+local function ReadInstance()
+  if not IsInInstance then return end
+  local ok, inside, kind = pcall(IsInInstance)
+  if not ok or P.IsSecret(inside) or P.IsSecret(kind) then return end
+  inInstance = inside == true and (kind == "party" or kind == "raid")
+end
+
+function R.InInstance()
+  return inInstance
+end
+
+-- When a reminder may show: its `when` (a function returning "combat", "outside", "out" or "always"), else
+-- "combat" for `combat` reminders and "outside" for the others.
+--   combat   in combat (and `afterCombat` seconds after it)
+--   outside  in and out of combat, but not in rest areas out of combat
+--   out      out of combat only
+--   always   in and out of combat, rest areas too
+local function When(reminder)
+  if reminder.when then return reminder.when() end
+  local combatOnly = reminder.combat
+  if type(combatOnly) == "function" then combatOnly = combatOnly() end
+  return combatOnly and "combat" or "outside"
+end
+
 -- Which items show (our own frames' opacity: fine in combat), and the row's chain through the ones that do (see
 -- R.Build). The buffs themselves are left to the game.
 function R.Update()
@@ -368,11 +403,14 @@ function R.Update()
   for _, slot in ipairs(slots) do
     local reminder = slot.reminder
     local show, hiddenBy = true, nil
-    if reminder.combat then
+    local when = When(reminder)
+    if when == "combat" then
       if not InCombatWindow(reminder) then show, hiddenBy = false, "not in combat" end
-    elseif resting and not fighting then
-      -- Combat beats rest areas and campfires (the author, 2026-11-28: a world boss pulled into Stormwind, a tiger
-      -- dragged to your campfire): in a fight every reminder counts.
+    elseif when == "out" then
+      if fighting then show, hiddenBy = false, "in combat" end
+    elseif when == "outside" and resting and not fighting then
+      -- Combat beats rest areas and campfires (a world boss pulled into Stormwind, a tiger dragged to your
+      -- campfire): in a fight every reminder counts.
       show, hiddenBy = false, "rest area"
     end
     -- hiddenBy: why the slot is hidden, for the debug companion ("rest area", "not in combat", "condition", ...).
@@ -463,7 +501,15 @@ end
 function R.Register(class, reminders, reserved)
   classFile, list = class, reminders
   firstSlot = reserved or 0
-  P:On("PLAYER_ENTERING_WORLD", R.Update)
+  -- Entering the world or a new zone: whether it's a dungeon or raid (for rules like Inner Fire's in dungeons).
+  P:On("PLAYER_ENTERING_WORLD", function()
+    ReadInstance()
+    R.Update()
+  end)
+  P:On("ZONE_CHANGED_NEW_AREA", function()
+    ReadInstance()
+    R.Update()
+  end)
   P:On("PLAYER_UPDATE_RESTING", R.Update)
   P:On("UPDATE_SHAPESHIFT_FORM", R.Update)
   -- Conditions about the fight (a Hunter's aspect: only with an enemy to fight; combat reminders).

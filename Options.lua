@@ -21,7 +21,7 @@ local COLOR_LINE = { 1, 1, 1, 0.08 }
 local COLOR_ACCENT = { 1, 0.72, 0.2 }
 local CHECK_SIZE, CHECK_STEP = 24, 20
 local LABEL_WIDTH, SLIDER_WIDTH, SLIDER_STEP = 150, 200, 30  -- slider lines: label | slider | number box
-local NUDGE = 200  -- the most a position slider moves in one push
+local NUDGE = 100  -- the most a position slider moves in one push, either way
 
 local pages = {}
 local instances = {}
@@ -135,6 +135,43 @@ local function NewLayout(frame, refresh, x, y, width)
   -- (MinimalSliderWithSteppersTemplate) at the same place as the dropdowns, and a number box (type a value,
   -- Enter). A label too long for its column wraps downwards and the next line moves down with it (it never runs
   -- into the line above). Returns the slider and the box.
+  -- Holding a slider's − / + repeats it: after half a second, 8 steps a second until it's let go. Blizzard's
+  -- steppers only react to clicks (MinimalSlider.lua). afterStep (optional) runs after each repeated step. The
+  -- release after a repeat isn't counted as one more click.
+  local REPEAT_DELAY, REPEAT_EVERY = 0.5, 0.125
+  local function RepeatSteppers(holder, afterStep)
+    for _, button in ipairs({ holder.Back, holder.Forward }) do
+      local delay, ticker, repeated
+      local function Stop()
+        if delay then delay:Cancel(); delay = nil end
+        if ticker then ticker:Cancel(); ticker = nil end
+      end
+      button:HookScript("OnMouseDown", function(b, mouseButton)
+        if mouseButton ~= "LeftButton" then return end
+        Stop()
+        repeated = false
+        delay = C_Timer.NewTimer(REPEAT_DELAY, function()
+          delay = nil
+          ticker = C_Timer.NewTicker(REPEAT_EVERY, function()
+            if not b:IsEnabled() then Stop(); return end  -- the end of the range
+            repeated = true
+            b:Click()
+            if afterStep then afterStep() end
+          end)
+        end)
+      end)
+      button:HookScript("OnMouseUp", function(b)
+        Stop()
+        if repeated then
+          -- Swallow the click that follows the release (the steppers' state is set again right after).
+          b:Disable()
+          C_Timer.After(0, function() holder:UpdateStepperStates() end)
+        end
+      end)
+      button:HookScript("OnHide", Stop)
+    end
+  end
+
   local function SliderLine(self, label)
     self:EndRow()
     local title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -155,10 +192,10 @@ local function NewLayout(frame, refresh, x, y, width)
     self.y = self.y - SLIDER_STEP - extra
     return holder, box
   end
-
   -- A slider over the setting's whole range; the mouse wheel only when the global setting is on.
   function L:Slider(label, minValue, maxValue, step, get, set)
     local holder, box = SliderLine(self, label)
+    RepeatSteppers(holder)
     local updating = false
     local steps = math.max(1, math.floor((maxValue - minValue) / step + 0.5))
     local function Show(value)
@@ -167,7 +204,11 @@ local function NewLayout(frame, refresh, x, y, width)
     end
     local function Apply(value)
       value = math.max(minValue, math.min(maxValue, Round(value, step)))
-      set(value)
+      -- A rebuild the setting asks for waits until the slider rests (P:BuildClass), not one per step.
+      P.buildSoon = true
+      local ok, err = pcall(set, value)
+      P.buildSoon = false
+      if not ok then error(err, 0) end
       Show(value)
       P:SyncOptions()
     end
@@ -220,6 +261,12 @@ local function NewLayout(frame, refresh, x, y, width)
       holder:SetValue(0)
       updating = false
     end
+    -- Holding − / +: each repeated step keeps the new position and re-centres, so a long hold isn't stopped at
+    -- ±NUDGE.
+    RepeatSteppers(holder, function()
+      base = get()
+      Recentre()
+    end)
     local function Apply(value)
       set(value)
       Show(value)

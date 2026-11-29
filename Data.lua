@@ -39,10 +39,11 @@ P.profileDefaults = {
   reminders = { hideResting = true },  -- no missing-buff reminders in rest areas (cities, inns)
   classes = {
     PALADIN = {
-      seal = { enabled = true, threshold = 4, sound = true, refreshSound = "default", missingSound = "default",
-        holySeal = "wisdom" },
+      seal = { enabled = true, threshold = 4, sound = true, refreshSound = "default", missingSound = "default" },
       divineShield = { enabled = true },
       auraOverlap = { enabled = true },  -- same aura as another Paladin in your group (2026-11-28)
+      -- When "no aura" shows: "combat" (in combat only) or "outside" (also out of combat, except in rest areas).
+      reminders = { aura = { when = "combat" } },
     },
     -- Target spells (classes.<CLASS>.target.<key>) and reminders (classes.<CLASS>.reminders.<key>) default to on
     -- and "yours only" in code (Target.lua, Reminders.lua); a spell can default to "anyone's" (Curse of the Elements).
@@ -52,7 +53,11 @@ P.profileDefaults = {
       reminders = { thorns = { forms = { bear = true, cat = true, moonkin = true } } } },
     -- Inner Fire's charges (the author's count: 20, unconfirmed for Forever) on the left arc, orange-yellow (the
     -- author's choice, 2026-11-27). Power Word: Shield is every class's (shieldArc below, Shield.lua).
-    PRIEST = { innerFireReticle = { enabled = true, maxCharges = 20, color = { 1, 0.65, 0.15 }, alpha = 0.95 } },
+    PRIEST = { innerFireReticle = { enabled = true, maxCharges = 20, color = { 1, 0.65, 0.15 }, alpha = 0.95 },
+      -- Inner Fire's reminder: when = "combat" (in combat and 10 s after) or "outside" (also out of combat, not in
+      -- rest areas); in dungeons and raids, when dungeonRules is on, dungeonWhen decides instead: "out" (out of
+      -- combat only: a healer's mana goes to heals mid-pull), "combat" or "always".
+      reminders = { innerFire = { when = "combat", dungeonRules = true, dungeonWhen = "out" } } },
     -- side: "left" or "right" (2026-11-28, the author: Sacrifice left by default; Power Word: Shield takes the other).
     WARLOCK = { sacrificeReticle = { enabled = true, side = "left", color = { 0.7, 0.4, 1 }, alpha = 0.95 } },
   },

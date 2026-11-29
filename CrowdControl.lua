@@ -6,10 +6,19 @@
 -- your pet. The game shows an icon while the CC is really there, counts its time down and drops it when it ends,
 -- breaks or never landed; Procable never guesses with timers. All the units' displays sit on top of each other in
 -- the area, so the same spell on several enemies looks like one icon.
--- Each unit's display is a row that closes up and grows LEFT from the area's primary spot (its right edge; the
--- author's choice); one aura group per unit and category, so the game orders two CCs on one enemy (see AddUnit).
--- Known limit: two different CCs on two different enemies at
--- the same time share the primary spot, so one covers the other (rare: usually one CC per target).
+-- Each unit's display is ONE icon at the area's primary spot (its right edge): a Blizzard aura slot, one button.
+-- Not an aura group: the game makes 10 buttons for every group up front (Blizzard_CustomAuraContainer.lua,
+-- AddAuraGroup: "Allocate a batch of frames up-front"), which made 420-840 buttons at login; ForeverAuras uses a
+-- slot for any display that draws one aura, "cheaper to build and to re-read". With two CCs of one category on one
+-- enemy the game shows one of them (rare). Two different CCs on two different enemies at the same time share the
+-- primary spot, so one covers the other (rare: usually one CC per target).
+-- Efficiency (plan/DESIGN.md §2, guidelines 2 and 3):
+--   * a new CC spell (learned, a pet's, a setting) only changes the displays' spell lists in place
+--     (SetAuraSlotCandidateFilters); displays are made again only when their look changes (icon size, spacing,
+--     swipe) or a category gets its first spell;
+--   * nameplate displays are made on demand, never in combat: the first FIRST_PLATES at login, then STEP_PLATES more
+--     whenever a nameplate within STEP_PLATES of the last one made shows up (in a fight: right after it), up to the
+--     game's 40.
 -- The game doesn't tell a display in combat that a nameplate moved to another enemy or that a target changed, so
 -- Procable asks it to refresh (UpdateAllAuras) on those events; a nameplate that goes away, or a target or focus
 -- that dies, switches its display off (our own frame's opacity, fine in combat).
@@ -27,7 +36,9 @@ local _, P = ...
 local CC = {}
 P.CrowdControl = CC
 
-local NAMEPLATES = 40
+local NAMEPLATES = 40   -- the game's most
+local FIRST_PLATES = 15 -- nameplate displays made at login
+local STEP_PLATES = 5   -- made at a time after that
 local LISTS = {
   PALADIN = {
     cc = {
@@ -112,7 +123,9 @@ local LISTS = {
 }
 local CATEGORIES = { "cc", "slows" }
 
-local state = { signature = nil, units = {} }  -- units[i] = { unit, holder, container, area }
+-- look: what the displays depend on besides their spells; units[i] = { unit, category, holder, container, key };
+-- plates: nameplate displays made so far; ids: each category's spell IDs now (on enemies / on you).
+local state = { look = nil, units = {}, plates = 0, ids = {}, filters = {} }
 local byUnit = {}  -- unit token -> its entries (one per category)
 
 local function Setting(classFile, key)
@@ -137,55 +150,95 @@ local function Resolve(classFile, list)
   return out
 end
 
-local function UnitList()
-  local units = { "target", "focus" }
-  for i = 1, NAMEPLATES do units[#units + 1] = "nameplate" .. i end
-  return units
-end
-
--- One unit's display: a row in the area, anchored at its right edge, growing left.
-local function AddUnit(category, area, unit, spells, filter, size, spacing)
+-- One unit's display for one category: one icon (a Blizzard aura slot, one button) at the area's primary spot.
+-- `which`: "enemy" (target, focus, nameplates: your debuffs) or "you" (your own aura, e.g. Mind Control's).
+local function AddUnit(category, which, unit)
+  local area = P.areas[category]
+  local ids = state.ids[category .. ":" .. which]
+  if not area or not ids then return nil end
+  local size = P:Get("iconSize")
   local holder = CreateFrame("Frame", nil, area)
-  holder:SetSize(#spells * (size + spacing), size)
+  holder:SetSize(size, size)
   holder:SetPoint("TOPRIGHT", area, "TOPRIGHT", 0, 0)
   local container = P.Auras.NewContainer(unit, holder)
   if not container then return nil end
-  pcall(container.SetFlowLayoutAnchorPoint, container, "TOPRIGHT")
-  local left = AnchorUtil and AnchorUtil.FlowDirection and AnchorUtil.FlowDirection.Left or -1
-  local down = AnchorUtil and AnchorUtil.FlowDirection and AnchorUtil.FlowDirection.Down or -1
-  pcall(container.SetFlowLayoutGrowthDirection, container, left, down)
-  -- One group for all the category's spells (not one per spell): the game makes 10 buttons for every group up
-  -- front (Blizzard_CustomAuraContainer.lua, AddAuraGroup; FrameCreationBatchSize = 10), and there are 42 units.
-  -- The game's own sort then decides the order when two of them are on one enemy (rare).
-  local ids = {}
-  for _, spell in ipairs(spells) do
-    for id in pairs(spell.ids) do ids[id] = true end
-  end
-  P.Auras.AddIconGroup(container, "procable_" .. category .. "_" .. unit, filter, ids, size, spacing, 1, #spells)
-  local entry = { unit = unit, holder = holder, container = container, category = category }
+  local key = "procable_" .. category .. "_" .. unit
+  local filter = which == "you" and "HELPFUL|PLAYER" or "HARMFUL|PLAYER"
+  P.Auras.AddIconSlot(container, key, filter, ids, holder, size)
+  local entry = { unit = unit, holder = holder, container = container, category = category, key = key, which = which }
   state.units[#state.units + 1] = entry
   byUnit[unit] = byUnit[unit] or {}
   table.insert(byUnit[unit], entry)
   return entry
 end
 
--- Out of combat (from P:BuildClass): Blizzard's displays are only rebuilt when something they depend on changed.
+-- Every category's display for one unit (target, focus or a nameplate).
+local function AddEnemyUnit(unit)
+  for _, category in ipairs(CATEGORIES) do
+    if state.ids[category .. ":enemy"] then AddUnit(category, "enemy", unit) end
+  end
+end
+
+-- More nameplate displays, up to `upTo` (out of combat only: the game forbids making them in a fight).
+local function GrowPlates(upTo, why)
+  upTo = math.min(NAMEPLATES, upTo)
+  if P.InCombat() or upTo <= state.plates then return end
+  local from = state.plates
+  for i = state.plates + 1, upTo do
+    local unit = "nameplate" .. i
+    AddEnemyUnit(unit)
+    CC.UpdateUnit(unit, true)
+  end
+  state.plates = upTo
+  P:Debug("ccPlates", { from = from, to = upTo, why = why })
+end
+
+-- A nameplate showed up: when it's within STEP_PLATES of the last display made, make STEP_PLATES more (now, or
+-- right after the fight).
+local function PlateSeen(unit)
+  local index = type(unit) == "string" and tonumber(unit:match("^nameplate(%d+)$"))
+  if not index or not next(state.ids) then return end
+  CC.highestPlate = math.max(CC.highestPlate or 0, index)
+  if index > state.plates - STEP_PLATES and state.plates < NAMEPLATES then
+    local want = math.max(state.plates, index) + STEP_PLATES
+    P:OutOfCombat("cc nameplates", function() GrowPlates(math.max(want, state.plates + STEP_PLATES), unit) end)
+  end
+end
+
+-- Out of combat (from P:BuildClass). A change of spells only changes the displays' spell lists; the displays are
+-- made again only when their look changes or a category gets (or loses) its spells.
 function CC.Build()
   local classFile = P.classFile
   local lists = LISTS[classFile]
   if not lists or P.InCombat() then return end
   local size, spacing = P:Get("iconSize"), P:Get("rowSpacing")
-  local resolved, parts = {}, { tostring(size), tostring(spacing), tostring(P:Get("swipe")) }
+  local ids, look = {}, { tostring(size), tostring(spacing), tostring(P:Get("swipe")) }
   for _, category in ipairs(CATEGORIES) do
-    resolved[category] = Resolve(classFile, lists[category])
-    for _, spell in ipairs(resolved[category]) do
-      parts[#parts + 1] = category .. ":" .. spell.key .. "=" .. P.Spells.Signature(spell.ids)
+    for _, spell in ipairs(Resolve(classFile, lists[category])) do
+      local which = spell.onCaster and "you" or "enemy"
+      local key = category .. ":" .. which
+      ids[key] = ids[key] or {}
+      for id in pairs(spell.ids) do ids[key][id] = true end
       P:Track(category, spell.key, spell.ids)
     end
   end
-  local signature = table.concat(parts, ";")
-  if signature == state.signature then return end
-  state.signature = signature
+  for key in pairs(ids) do look[#look + 1] = key end
+  table.sort(look)
+  local newLook = table.concat(look, ";")
+  if newLook == state.look then
+    -- Same displays: new spell lists, in place.
+    state.ids = ids
+    for _, entry in ipairs(state.units) do
+      local list = ids[entry.category .. ":" .. entry.which]
+      local signature = P.Spells.Signature(list)
+      if state.filters[entry] ~= signature then
+        state.filters[entry] = signature
+        pcall(entry.container.SetAuraSlotCandidateFilters, entry.container, entry.key, { includeSpellIDs = list })
+      end
+    end
+    return
+  end
+  state.look, state.ids = newLook, ids
 
   for _, entry in ipairs(state.units) do
     P.Auras.Clear(entry.container)
@@ -193,18 +246,26 @@ function CC.Build()
   end
   wipe(state.units)
   wipe(byUnit)
-  for _, category in ipairs(CATEGORIES) do
-    local area = P.areas[category]
-    local onEnemy, onCaster = {}, {}
-    for _, spell in ipairs(resolved[category]) do
-      if spell.onCaster then onCaster[#onCaster + 1] = spell else onEnemy[#onEnemy + 1] = spell end
+  wipe(state.filters)
+  local plates = math.max(state.plates, FIRST_PLATES)
+  state.plates = 0
+  if next(ids) then
+    AddEnemyUnit("target")
+    AddEnemyUnit("focus")
+    for _, category in ipairs(CATEGORIES) do
+      if ids[category .. ":you"] then AddUnit(category, "you", "player") end
     end
-    if area and #onEnemy > 0 then
-      for _, unit in ipairs(UnitList()) do AddUnit(category, area, unit, onEnemy, "HARMFUL|PLAYER", size, spacing) end
-    end
-    if area and #onCaster > 0 then AddUnit(category, area, "player", onCaster, "HELPFUL|PLAYER", size, spacing) end
+    if ids["cc:enemy"] or ids["slows:enemy"] then GrowPlates(plates, "build") end
+  end
+  for _, entry in ipairs(state.units) do
+    state.filters[entry] = P.Spells.Signature(ids[entry.category .. ":" .. entry.which])
   end
   CC.UpdateAll()
+end
+
+-- For the debug companion: nameplate displays made, and the highest nameplate number seen.
+function CC.DebugPlates()
+  return state.plates, CC.highestPlate
 end
 
 -- Whether a unit's display may show: the unit exists and isn't dead (our frame's opacity: fine in combat). When
@@ -249,7 +310,10 @@ end
 
 P:On("PLAYER_TARGET_CHANGED", function() CC.UpdateUnit("target", true) end)
 P:On("PLAYER_FOCUS_CHANGED", function() CC.UpdateUnit("focus", true) end)
-P:On("NAME_PLATE_UNIT_ADDED", function(_, unit) CC.UpdateUnit(unit, true) end)
+P:On("NAME_PLATE_UNIT_ADDED", function(_, unit)
+  CC.UpdateUnit(unit, true)
+  PlateSeen(unit)
+end)
 P:On("NAME_PLATE_UNIT_REMOVED", function(_, unit)
   for _, entry in ipairs(byUnit[unit] or {}) do entry.holder:SetAlpha(0) end
   if byUnit[unit] then P:Debug("unit", { unit = unit, shown = false, why = "nameplate removed" }) end

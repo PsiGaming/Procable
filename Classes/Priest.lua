@@ -40,13 +40,19 @@ local INNER_FIRE = { 588 }
 local REMINDERS = {
   -- warn: the rebuff warning's default, seconds before the buff ends.
   { key = "fortitude", nameIDs = { 1243 }, alsoNameIDs = { 21562 }, warn = 180 },
-  -- Inner Fire and Shadowform: in combat and for 10 s after it, never otherwise (the author, 2026-11-28); rest areas
-  -- don't matter.
-  { key = "innerFire", nameIDs = INNER_FIRE, warn = 90, combat = true, afterCombat = 10 },
+  -- Inner Fire: when it shows is a setting (in combat and 10 s after, or also out of combat outside rest areas), and
+  -- in dungeons and raids a rule of its own can replace it (out of combat only by default: mid-pull a healer's mana
+  -- goes to heals; or in combat only, or always).
+  { key = "innerFire", nameIDs = INNER_FIRE, warn = 90, afterCombat = 10,
+    when = function()
+      local path = "classes.PRIEST.reminders.innerFire."
+      if P.Reminders.InInstance() and P:Get(path .. "dungeonRules") then return P:Get(path .. "dungeonWhen") or "out" end
+      return P:Get(path .. "when") == "outside" and "outside" or "combat"
+    end },
   -- Discipline talent, 60 minutes on Forever (Method: on everyone with a mana bar); Prayer of Spirit counts.
   { key = "divineSpirit", nameIDs = { 14752 }, alsoNameIDs = { 27681 }, warn = 180 },
   -- Shadow (talent; Method: Shadowform halves your Shadow spells' cost): only Priests who have it (known spell); no
-  -- end, so no rebuff warning.
+  -- end, so no rebuff warning. In combat and for 10 s after it, never otherwise; rest areas don't matter.
   { key = "shadowform", nameIDs = { 15473 }, warn = 0, combat = true, afterCombat = 10 },
 }
 local M = {}
@@ -91,10 +97,34 @@ function M:OptionsPage(L)
   L:ArcLook("classes.PRIEST.innerFireReticle")  L:Heading("Reminders")
   P.Reminders.Options(L, "PRIEST", REMINDERS, {
     fortitude = (P.SpellName(1243) or "Power Word: Fortitude") .. " missing",
-    innerFire = (P.SpellName(588) or "Inner Fire") .. " missing (in combat)",
+    innerFire = (P.SpellName(588) or "Inner Fire") .. " missing",
     shadowform = (P.SpellName(15473) or "Shadowform") .. " missing (in combat)",
     divineSpirit = (P.SpellName(14752) or "Divine Spirit") .. " missing",
   })
+  -- Inner Fire's rules: everywhere, then dungeons and raids on their own (it and its countdown).
+  local innerFire = P.SpellName(588) or "Inner Fire"
+  local path = "classes.PRIEST.reminders.innerFire."
+  L:Heading(innerFire .. ": when it shows")
+  L:Choice(innerFire .. " shows", {
+    { key = "combat", label = "In combat only" },
+    { key = "outside", label = "Outside rest areas" },
+  }, function() return P:Get(path .. "when") or "combat" end,
+    function(key) P:Set(path .. "when", key); P.Reminders.Update() end)
+  L:Text("In combat only: in a fight and 10 seconds after it. Outside rest areas: also out of combat, but not in "
+    .. "cities, inns or at a campfire.", "GameFontDisableSmall")
+  L:Check("Different rules in dungeons and raids", "In a dungeon or raid, the choice below replaces the one above. "
+    .. "Out of combat only by default: mid-pull your mana goes to heals; you're reminded once the pull is over.",
+    function() return P:Get(path .. "dungeonRules") == true end,
+    function(on) P:Set(path .. "dungeonRules", on); P.Reminders.Update() end)
+  local dungeonChoice = L:Choice("In dungeons and raids", {
+    { key = "out", label = "Out of combat only" },
+    { key = "combat", label = "In combat only" },
+    { key = "always", label = "Always" },
+  }, function() return P:Get(path .. "dungeonWhen") or "out" end,
+    function(key) P:Set(path .. "dungeonWhen", key); P.Reminders.Update() end)
+  L:OnRefresh(function()
+    if dungeonChoice and dungeonChoice.SetEnabled then dungeonChoice:SetEnabled(P:Get(path .. "dungeonRules") == true) end
+  end)
 end
 
 function M:Init()

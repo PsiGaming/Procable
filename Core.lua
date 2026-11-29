@@ -161,15 +161,51 @@ function P:ClassModule()
 end
 
 -- Builds the current class's widgets (out of combat). Called at login and when settings change.
+-- For the debug companion: each part's share of a build, in milliseconds. Parts that time themselves (Target,
+-- Reminders) add to the current build's table.
+function P:Now()
+  return debugprofilestop and debugprofilestop() or nil
+end
+
+function P:BuildPart(name, start)
+  local now = self:Now()
+  if not (self.buildParts and start and now) then return end
+  self.buildParts[name] = (self.buildParts[name] or 0) + (now - start)
+end
+
+-- A slider being dragged (Options.lua) asks for one build when it stops (0.3 s after the last change) instead of
+-- one per step.
+local buildSoonToken = 0
 function P:BuildClass()
   local module = self:ClassModule()
   if not module or not module.Build then return end
+  if self.buildSoon then
+    buildSoonToken = buildSoonToken + 1
+    local token = buildSoonToken
+    C_Timer.After(0.3, function() if token == buildSoonToken then P:BuildClass() end end)
+    return
+  end
   self:OutOfCombat("build class", function()
-    local start = debugprofilestop and debugprofilestop()
+    local start = P:Now()
+    P.buildParts = {}
+    local t = P:Now()
     module:Build()
+    P:BuildPart("class", t)
+    t = P:Now()
     if P.CrowdControl then P.CrowdControl.Build() end
+    P:BuildPart("crowdControl", t)
+    t = P:Now()
     if P.Shield then P.Shield.Build() end
-    if start then P:Debug("build", { ms = debugprofilestop() - start }) end
+    P:BuildPart("shield", t)
+    local parts = P.buildParts
+    P.buildParts = nil
+    -- The class's own widgets: its whole build less the parts timed inside it.
+    if parts.class then parts.class = parts.class - (parts.target or 0) - (parts.reminders or 0) end
+    if start then
+      local plates, highest
+      if P.CrowdControl and P.CrowdControl.DebugPlates then plates, highest = P.CrowdControl.DebugPlates() end
+      P:Debug("build", { ms = P:Now() - start, parts = parts, ccPlates = plates, highestPlate = highest })
+    end
   end)
 end
 

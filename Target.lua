@@ -46,7 +46,14 @@ local function Filter(entry)
 end
 
 -- state: the module's own table (keeps its containers and holders between builds).
+local BuildRow
 function T.Build(state, classFile, spells, layout)
+  local start = P:Now()
+  BuildRow(state, classFile, spells, layout)
+  P:BuildPart("target", start)  -- its share of the build, for the debug companion
+end
+
+BuildRow = function(state, classFile, spells, layout)
   local size, spacing = P:Get("iconSize"), P:Get("rowSpacing")
   local closingUp = P:Get("closingUp")
   local resolved = Resolve(classFile, spells)

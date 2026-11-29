@@ -13,7 +13,10 @@
 --            state, a unit that never existed isn't logged going away, and nameplates only during fights)
 --   auras    out of combat: your own auras on your target and on you, and which tracked list has each ID, or "not
 --            tracked" (finds IDs Procable misses); each ID once per session per unit
---   build    Procable's displays being (re)built, in milliseconds, when it took 5 ms or more
+--   build    Procable's displays being (re)built, in milliseconds, when it took 5 ms or more: the total and each
+--            part's share (class widgets, target row, reminders, crowd control, shield), nameplate displays made
+--            and the highest nameplate number seen so far
+--   ccPlates  each time more nameplate displays were made for crowd control (from, to, the nameplate that asked)
 --   probe    for a guessed CC countdown: when the enemy your last CC went on loses its nameplate (whether its ID and
 --            death were readable then) and when its nameplate comes back; casts of CC also say whether your
 --            target's nameplate and ID were readable
@@ -22,7 +25,8 @@
 --            missing
 --   fight    per fight: length, nameplates added / removed (and whether added plates' IDs were readable), in a group
 --            how many aura and target events came for party members' targets, how many "absorb changed" events
---            came for you, Procable's (and this addon's) cost from Blizzard's addon profiler
+--            came for you, the highest nameplate number in the fight and the nameplate displays made then,
+--            Procable's (and this addon's) cost from Blizzard's addon profiler
 --   absorbTop  each time a shield arc's top (its full amount) was set: how it was found, and whether the total was
 --            hidden then
 --   absorbSetup  when a shield arc's display is made: whether the game took its "new shield" animation, and where
@@ -297,6 +301,7 @@ local function LayoutSnapshot(slot, why)
   Add("layout", { what = slot.debugKey or slot.reminder.key, why = why, warn = slot.warn,
     hiddenBy = slot.hiddenBy, resting = okR and Num(resting) or "error",
     atCampfire = P.Reminders.AtCampfire and P.Reminders.AtCampfire() or nil,
+    inInstance = P.Reminders.InInstance and P.Reminders.InInstance() or nil,
     -- An aura with no end (a Paladin's aura) has expiration time 0.
     buffLeft = type(expires) == "number" and (expires == 0 and "no end" or Num(expires - GetTime()))
       or (expires or "missing"),
@@ -356,7 +361,7 @@ local handlers = {
   end,
   PLAYER_REGEN_DISABLED = function()
     fight = { start = GetTime(), added = 0, removed = 0, plateGUID = {}, partyTargetAura = 0, partyTargetChanged = 0,
-      absorbChanged = 0 }
+      absorbChanged = 0, highestPlate = 0 }
   end,
   UNIT_ABSORB_AMOUNT_CHANGED = function(unit)
     if fight and unit == "player" then fight.absorbChanged = fight.absorbChanged + 1 end
@@ -367,7 +372,8 @@ local handlers = {
       Add("fight", { seconds = GetTime() - fight.start, nameplatesAdded = fight.added,
         nameplatesRemoved = fight.removed, profiler = Profiler(), addedPlateGUID = fight.plateGUID,
         inGroup = inGroup, partyTargetAuraEvents = inGroup and fight.partyTargetAura or nil,
-        partyTargetChanges = inGroup and fight.partyTargetChanged or nil, absorbChanged = fight.absorbChanged })
+        partyTargetChanges = inGroup and fight.partyTargetChanged or nil, absorbChanged = fight.absorbChanged,
+        highestPlate = fight.highestPlate, ccPlates = P.CrowdControl and (P.CrowdControl.DebugPlates()) or nil })
       fight = nil
     end
     Auras("target", "HARMFUL|PLAYER")
@@ -377,6 +383,10 @@ local handlers = {
   NAME_PLATE_UNIT_ADDED = function(unit)
     if not fight then return end
     fight.added = fight.added + 1
+    -- Whether the game numbers nameplates lowest first (5 enemies: 1-5) or keeps counting up (CrowdControl.lua
+    -- makes nameplate displays on demand).
+    local index = type(unit) == "string" and tonumber(unit:match("^nameplate(%d+)$"))
+    if index and index > fight.highestPlate then fight.highestPlate = index end
     Count(fight.plateGUID, Readable(UnitGUID, unit))
     if lastCC and lastCC.away and lastCC.guid and GetTime() - lastCC.at < CC_MEMORY and PlainGUID(unit) == lastCC.guid then
       lastCC.away, lastCC.token = nil, unit

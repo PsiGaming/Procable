@@ -10,7 +10,7 @@ local function new(kind, name)
   return o
 end
 NEWOBJ = new
-local CHILD = { Text = true, Slider = true }
+local CHILD = { Text = true, Slider = true, Back = true, Forward = true }
 Obj.__index = function(t, k)
   if CHILD[k] then local f = new("child"); rawset(t, k, f); return f end
   return function(self, ...) return Obj.method(self, k, ...) end
@@ -67,6 +67,11 @@ function Obj.method(self, k, ...)
   if k == "ClearAllPoints" then rawset(self, "points", {}); return end
   if k == "SetSize" then rawset(self, "w", a[1]); rawset(self, "h", a[2]); return end
   if k == "SetWidth" then rawset(self, "w", a[1]); return end
+  -- Buttons (the sliders' − / +): a click runs OnClick unless disabled.
+  if k == "Click" then if not rawget(self, "disabled") then Obj.fire(self, "OnClick") end; return end
+  if k == "Disable" then rawset(self, "disabled", true); return end
+  if k == "Enable" then rawset(self, "disabled", false); return end
+  if k == "IsEnabled" then return not rawget(self, "disabled") end
   if k == "RegisterEvent" or k == "RegisterUnitEvent" then self.events[a[1]] = true; REGISTERED = REGISTERED or {}; if not rawget(self, "reg") then rawset(self, "reg", true); REGISTERED[#REGISTERED+1] = self end; return end
   -- slider template
   if k == "Init" then rawset(self, "value", a[1]); rawset(self, "range", { a[2], a[3] }); return end
@@ -215,3 +220,4 @@ C_AddOns = { GetAddOnMetadata = function() return "0.1-test.00" end, GetAddOnInf
 Settings = { RegisterCanvasLayoutCategory = function(f, n) return { name = n } end, RegisterAddOnCategory = function() end,
   RegisterCanvasLayoutSubcategory = function(p, f, n) SUBCATS = SUBCATS or {}; SUBCATS[#SUBCATS+1] = n end }
 SlashCmdList = {}
+function debugprofilestop() return os.clock() * 1000 end

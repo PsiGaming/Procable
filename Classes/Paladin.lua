@@ -2,8 +2,8 @@
 --
 -- SEAL (the author's setup, 2026-11-26, plan/BRIEF.md "Seal widget"):
 --   * out of combat nothing shows;
---   * entering combat with no seal up: the spec's seal icon at full brightness (Retribution: Seal of Command if
---     known, else Seal of Righteousness; Protection: Seal of Fury; Holy: a setting, Wisdom by default);
+--   * entering combat with no seal up: one generic seal icon in black and white, the same for every spec (Pally Seal
+--     Cooldowns' missing-seal icon);
 --   * any seal up: the icon vanishes;
 --   * in the seal's last seconds (4 by default): its icon with a yellow countdown;
 --   * sounds: one when the seal is about to run out, one when it's missing in combat.
@@ -84,12 +84,13 @@ local REMINDERS = {
   -- No aura of yours on (the author, 2026-11-28): in combat only; any of your auras clears it (anyChoice; another
   -- Paladin's on you doesn't, ownOnly); the icon is the first aura in AURAS' order you know that no other Paladin in
   -- your group runs (M:SuggestedAura), so Devotion when nobody runs one. Auras don't end, so no countdown.
-  { key = "aura", warn = 0, combat = true, ownOnly = true, anyChoice = true, choices = AURAS,
+  -- When it shows is a setting: in combat only (the default), or also out of combat except in rest areas.
+  { key = "aura", warn = 0, ownOnly = true, anyChoice = true, choices = AURAS,
+    combat = function() return P:Get("classes.PALADIN.reminders.aura.when") ~= "outside" end,
     suggest = function() return M:SuggestedAura() end },
 }
 local DEFAULT_DURATION = 30
 local YELLOW = { 1, 0.82, 0 }
-local TREES = { "holy", "protection", "retribution" }  -- talent trees by position (PsiLab, 2026-11-23)
 
 local timers = {}
 
@@ -134,37 +135,9 @@ function M:SealIDs()
   return ids
 end
 
-local function Known(spellID)
-  if not (C_SpellBook and C_SpellBook.IsSpellKnownOrInSpellBook) then return true end
-  local ok, known = pcall(C_SpellBook.IsSpellKnownOrInSpellBook, spellID)
-  return not ok or known == true
-end
-
-function M:KnowsSeal(key, ids)
-  for id in pairs(ids[key] or {}) do
-    if Known(id) then return true end
-  end
-  return false
-end
-
--- The talent tree with the most points ("holy", "protection", "retribution"), or nil.
-function M:Spec()
-  return TREES[P.Spells.SpecIndex()]
-end
-
--- The seal whose icon shows when none is up (the author's rules).
-function M:DefaultSeal(ids)
-  local spec = self:Spec()
-  local wanted
-  if spec == "retribution" then wanted = { "command", "righteousness" }
-  elseif spec == "protection" then wanted = { "fury", "righteousness" }
-  elseif spec == "holy" then wanted = { P:Get("classes.PALADIN.seal.holySeal"), "righteousness" }
-  else wanted = { "righteousness" } end
-  for _, key in ipairs(wanted) do
-    if self:KnowsSeal(key, ids) then return key end
-  end
-  return "righteousness"
-end
+-- No seal up: one generic icon for every spec, black and white (the one Pally Seal Cooldowns shows for a missing
+-- seal, Spell_Holy_SealOfMight desaturated, which is also Procable's minimap icon).
+local NO_SEAL_ICON = "Interface\\Icons\\Spell_Holy_SealOfMight"
 
 ---------------------------------------------------------------------------
 -- Seal state (from your casts in combat, read directly out of combat)
@@ -276,10 +249,6 @@ function M:Build()
   local ids = self:SealIDs()
   for key, set in pairs(ids) do P:Track("seal", key, set) end
   P:Track("situational", "divineShield", P.IdSet(DIVINE_SHIELD))
-  local default = self:DefaultSeal(ids)
-  local defaultID = next(ids[default] or {}) or SEALS[default]
-  self.defaultIcon = P.SpellIcon(defaultID) or 134400
-  if self.missingIcon then self.missingIcon:SetTexture(self.defaultIcon) end
 
   -- Blizzard's displays are only rebuilt when something they depend on changed (SPELLS_CHANGED fires often,
   -- and every rebuild creates new displays).
@@ -328,7 +297,8 @@ function M:Build()
           self.missingIcon = clip:CreateTexture(nil, "ARTWORK")
           self.missingIcon:SetAllPoints(self.holder)
           self.missingIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-          self.missingIcon:SetTexture(self.defaultIcon)
+          self.missingIcon:SetTexture(NO_SEAL_ICON)
+          self.missingIcon:SetDesaturated(true)
         end)
     end
   end
@@ -568,11 +538,9 @@ end
 -- Options page
 ---------------------------------------------------------------------------
 
-local HOLY_SEALS = { "wisdom", "righteousness", "light", "justice", "crusader" }
-
 function M:OptionsPage(L)
   L:Heading("Seal")
-  L:Text("Out of combat nothing shows. In combat with no seal up, your spec's seal shows at full brightness; with a "
+  L:Text("Out of combat nothing shows. In combat with no seal up, a seal icon shows in black and white; with a "
     .. "seal up it vanishes, and comes back with a yellow countdown in its last seconds.", "GameFontDisableSmall")
   L:Check("Track your seal", nil, function() return P:Get("classes.PALADIN.seal.enabled") end,
     function(on) P:Set("classes.PALADIN.seal.enabled", on); P:BuildClass() end)
@@ -585,10 +553,6 @@ function M:OptionsPage(L)
     function(key) P:Set("classes.PALADIN.seal.refreshSound", key) end)
   L:SoundChoice("Missing in combat", "missing", function() return P:Get("classes.PALADIN.seal.missingSound") end,
     function(key) P:Set("classes.PALADIN.seal.missingSound", key) end)
-  local holyChoices = {}
-  for _, key in ipairs(HOLY_SEALS) do holyChoices[#holyChoices + 1] = { key = key, label = P.SpellName(SEALS[key]) or key } end
-  L:Choice("Holy's seal", holyChoices, function() return P:Get("classes.PALADIN.seal.holySeal") end,
-    function(key) P:Set("classes.PALADIN.seal.holySeal", key); P:BuildClass() end)
   L:Heading("Target")
   L:Text("What your judged seal leaves on the target: a row in this order that closes up. Yours only, unless "
     .. "\"From others\" is on.", "GameFontDisableSmall")
@@ -602,8 +566,14 @@ function M:OptionsPage(L)
   L:Heading("Reminders")
   P.Reminders.Options(L, "PALADIN", REMINDERS, { blessing = "Blessing missing (any counts; shows the last of yours on you, "
     .. (P.SpellName(20217) or "Blessing of Kings") .. " to start)",
-    aura = "No aura (in combat; suggests the first free one: Devotion, Retribution, Concentration, Frost, "
-      .. "Shadow, Fire)" })
+    aura = "No aura (suggests the first free one: Devotion, Retribution, Concentration, Frost, Shadow, Fire)" })
+  L:Choice("No aura shows", {
+    { key = "combat", label = "In combat only" },
+    { key = "outside", label = "Outside rest areas" },
+  }, function() return P:Get("classes.PALADIN.reminders.aura.when") or "combat" end,
+    function(key) P:Set("classes.PALADIN.reminders.aura.when", key); P.Reminders.Update() end)
+  L:Text("Outside rest areas: also out of combat, but not in cities, inns or at a campfire; always in combat.",
+    "GameFontDisableSmall")
   L:Check("Same aura as another Paladin in your group", "Your aura is also another Paladin's in your group: its "
     .. "icon shows the first aura in the order above that no other Paladin runs, pulsing, with \"switch\". Seen out "
     .. "of combat (Forever hides who cast an aura in combat); the last answer stays through a fight.",
