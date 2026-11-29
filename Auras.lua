@@ -245,7 +245,9 @@ end
 -- (an animation set up out of combat keeps playing in combat; MageProcs' Polymorph "Zzz" do the same on Forever).
 -- A.countdownParts[key] = { button, text }: for the debug companion (where the game really draws them).
 A.countdownParts = {}
-local PULSE_LOW, PULSE_TIME = 0.25, 0.5  -- the pulse's lowest opacity and half a pulse, in seconds
+-- The pulse's lowest opacity and half a pulse, in seconds (1 s: half the speed of test.08-12's 0.5 s, the author,
+-- 2026-11-28: "works great", a bit slower).
+local PULSE_LOW, PULSE_TIME = 0.25, 1
 
 local function Pulse(region)
   if not region.CreateAnimationGroup then return end
@@ -261,10 +263,10 @@ local function Pulse(region)
 end
 A.Pulse = Pulse  -- also for the Paladin's overlapping-aura warning
 
--- opts.anchorTo = { region, point } (the Situational row, Reminders.lua): the text hangs by its top right corner
--- from region's point (one of Procable's own frames) instead of sitting on the holder. Nothing may hang from the
--- text itself: it belongs to the game's display, which the game locks (2026-11-28, test.11: a frame hung from it
--- became "forbidden" in combat).
+-- opts.anchorTo = { region, point } (the Situational row, Reminders.lua): the game's button (one icon square, its
+-- text inside it) hangs by its top right corner from region's point (one of Procable's own frames) instead of
+-- covering the holder. Nothing of Procable's may hang from the button or its text: the game locks its display's
+-- parts (2026-11-28, test.11: a frame hung from the text became "forbidden" in combat).
 -- opts.onAssigned (function): called when the game gives the display a new buff (yours or someone else's, also in
 -- combat): it plays an invisible animation of ours then (AddAuraAssignedAnimation).
 function A.AddCountdownSlot(container, key, filter, idSet, holder, size, window, icon, r, g, b, opts)
@@ -277,19 +279,28 @@ function A.AddCountdownSlot(container, key, filter, idSet, holder, size, window,
         pcall(btn.EnableMouse, btn, false)
         HideDefaultIcon(btn)
         pcall(btn.ClearAllPoints, btn)
-        pcall(btn.SetAllPoints, btn, holder)
+        if opts.anchorTo then
+          -- The game's button itself sits on the place (one icon square at its right edge); its text stays inside
+          -- it, so it shows and hides with the button (test.12: the text hung outside it and stayed on screen).
+          pcall(btn.SetSize, btn, size, size)
+          pcall(btn.SetPoint, btn, "TOPRIGHT", opts.anchorTo[1], opts.anchorTo[2], 0, 0)
+        else
+          pcall(btn.SetAllPoints, btn, holder)
+        end
         local text = btn:CreateFontString(nil, "OVERLAY")
         text:SetFont(FONT, fontSize, "OUTLINE")
-        if opts.anchorTo then
-          text:SetPoint("TOPRIGHT", opts.anchorTo[1], opts.anchorTo[2], 0, 0)
-        else
-          text:SetPoint("TOP", btn, "TOP", 0, 0)
-        end
+        text:SetPoint("TOP", btn, "TOP", 0, 0)
         text:SetJustifyH("CENTER")
         A.countdownParts[key] = { button = btn, text = text, markupSize = markupSize }
         if opts.pulse then pcall(Pulse, text) end  -- never at the cost of the countdown itself
         if opts.onAssigned then
-          local okGroup, group = pcall(text.CreateAnimationGroup, text)
+          -- The game plays this when it gives the button a new buff: an invisible marker's animation, never the
+          -- text's (nothing of ours touches the countdown text but its formatter).
+          local marker = btn:CreateTexture(nil, "BACKGROUND")
+          marker:SetSize(1, 1)
+          marker:SetPoint("TOPLEFT", btn, "TOPLEFT", 0, 0)
+          marker:SetColorTexture(0, 0, 0, 0)
+          local okGroup, group = pcall(marker.CreateAnimationGroup, marker)
           if okGroup and group then
             local still = group:CreateAnimation("Alpha")
             still:SetFromAlpha(1)

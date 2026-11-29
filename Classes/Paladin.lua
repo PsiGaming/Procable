@@ -509,6 +509,7 @@ function M:QueueGroupScan()
     M:ScanGroupAuras()
     M:UpdateOverlap()
     P.Reminders.Build()  -- the suggested aura may have changed: its icon (rebuilt only if it did)
+    M:BuildOverlap()  -- the warning sits on the aura reminder's square (new after a rebuild)
   end)
 end
 

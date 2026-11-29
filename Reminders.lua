@@ -35,9 +35,8 @@ P.Reminders = R
 local list, classFile
 local firstSlot = 0  -- the class's own items before the reminders (the seal and Divine Shield; Frenzied Regeneration)
 local slots = {}      -- the built reminder items, in priority order (see R.Build)
--- Each item's frames, reused between builds: shown (its opacity), anchor (where the row puts it), spot (its
--- countdown's place), holder (its missing icon's square).
-local shownFrames, anchors, spots, holders = {}, {}, {}, {}
+-- Each item's frames (new on every build, see R.Build): shown (its opacity), anchor (where the row puts it), spot
+-- (its countdown's place), holder (its missing icon's square).
 local built = {}      -- containers and clips of the current build (hidden on the next)
 local lastCondition = {}  -- reminder key -> the condition's last known answer
 local knownChoices = {}   -- reminder key -> { choice key, ... } you know, in the list's order
@@ -196,37 +195,37 @@ function R.Build()
   local new = table.concat(parts, ";")
   if new ~= signature then
     signature = new
+    -- The previous build's displays go, also if the game won't hide one of them: each item's own plain frame (its
+    -- opacity) hides everything in it (2026-11-28, test.12: a rebuff countdown stayed on screen whatever the buff
+    -- did, most likely a previous build's display the game wouldn't hide; frames are no longer reused).
+    for _, item in ipairs(slots) do
+      pcall(item.shown.SetAlpha, item.shown, 0)
+      pcall(item.shown.Hide, item.shown)
+    end
     for _, part in ipairs(built) do
       if part.container then P.Auras.Clear(part.container) end
-      if part.clip then part.clip:Hide() end
+      if part.clip then pcall(part.clip.Hide, part.clip) end
     end
     wipe(built)
     wipe(slots)
+    P:Debug("remindersRebuilt", { reminders = #due })
     local area = P.areas.situational
     local margin = spacing / 2
-    for i, d in ipairs(due) do
+    for _, d in ipairs(due) do
       -- shown: the item's opacity (what Procable hides itself), a plain frame over the area that nothing of the
       -- game's hangs from, so it can always be changed in combat (2026-11-28, test.11: a frame hung from the game's
       -- countdown text became "forbidden" in combat). Everything else of the item is inside it.
-      local shown = shownFrames[i] or CreateFrame("Frame", nil, area)
-      shownFrames[i] = shown
+      local shown = CreateFrame("Frame", nil, area)
       shown:SetAllPoints(area)
-      shown:Show()
       -- Frames anchored to the game's sized displays opt out of untrusted layout scripts (see AddMissingIcon).
-      local anchor = anchors[i] or CreateFrame("Frame", nil, shown, "DisableUntrustedLayoutScriptsTemplate")
-      anchors[i] = anchor
+      local anchor = CreateFrame("Frame", nil, shown, "DisableUntrustedLayoutScriptsTemplate")
       anchor:SetSize(1, 1)
-      placedAt[anchor] = nil
       -- The countdown's place: no width until the buff's last seconds start (R.Update), then one slot.
-      local spot = spots[i] or CreateFrame("Frame", nil, shown, "DisableUntrustedLayoutScriptsTemplate")
-      spots[i] = spot
+      local spot = CreateFrame("Frame", nil, shown, "DisableUntrustedLayoutScriptsTemplate")
       spot:SetSize(0, size)
-      spot:ClearAllPoints()
       spot:SetPoint("TOPRIGHT", anchor, "TOPRIGHT", 0, 0)
-      local holder = holders[i] or CreateFrame("Frame", nil, shown, "DisableUntrustedLayoutScriptsTemplate")
-      holders[i] = holder
+      local holder = CreateFrame("Frame", nil, shown, "DisableUntrustedLayoutScriptsTemplate")
       holder:SetSize(size, size)
-      holder:ClearAllPoints()
       holder:SetPoint("TOPRIGHT", spot, "TOPLEFT", 0, 0)
       local reminder, chosen = d.reminder, d.chosen
       local icon
@@ -271,7 +270,6 @@ function R.Build()
       item.debugKey = reminder.key .. (chosen.choice and (":" .. chosen.choice) or "")
       slots[#slots + 1] = item
     end
-    for i = #due + 1, #shownFrames do shownFrames[i]:Hide() end
   end
   R.Scan(true)
 end

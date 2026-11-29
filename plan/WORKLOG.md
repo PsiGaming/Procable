@@ -2,6 +2,12 @@
 
 What was done and released when. Newest first. The current design is in `DESIGN.md`; this file is history.
 
+## 2026-11-28: `0.1-test.13` published (stuck rebuff countdown, slower pulse)
+
+**Released:** `v0.1-test.13` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release. From the author's test of test.12 (Druid, debug file 2026-11-28, no errors):
+- **Mark of the Wild's rebuff countdown stayed on screen** through buffing, rebuffing, removing and buffing again. Cause not certain (the debug file can't show it): most likely a previous build's countdown the game wouldn't hide, since test.11/12 reused the reminder frames between builds and hung the countdown text outside its button. Now every build makes new frames and hides the old ones through each item's own plain frame (always allowed); the countdown text stays inside the game's button, which itself hangs on the countdown place; the "new buff" signal is on an invisible marker, not the text. Debug: `remindersRebuilt` entries.
+- Confirmed in game (test.12): the rebuff countdown's pulse in its last 25 s works. Slowed to half speed (1 s each way), the author's request.
+
 ## 2026-11-28: `0.1-test.12` published (the row safe in combat, countdown places, shield watcher fix)
 
 **Released:** `v0.1-test.12` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release. From the author's Druid debug file of test.11 (2026-11-28):
