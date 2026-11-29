@@ -46,6 +46,17 @@ function Obj.method(self, k, ...)
   if k == "GetSize" then return 1920, 1080 end
   if k == "GetEffectiveScale" then return 1 end
   if k == "GetCenter" then return rawget(self, "cx") or 960, rawget(self, "cy") or 540 end
+  -- The game's rule (2026-11-28, test.14 on a Paladin: "Anchoring disallowed as dependent object would inherit
+  -- forbidden aspects: UntrustedLayoutScriptExecution"): a plain frame may not hang from a frame that opts out of
+  -- untrusted layout scripts (DisableUntrustedLayoutScriptsTemplate) or from the game's aura display.
+  if (k == "SetPoint" or k == "SetAllPoints") and self.kind == "Frame"
+    and rawget(self, "template") ~= "DisableUntrustedLayoutScriptsTemplate" then
+    local target = k == "SetAllPoints" and a[1] or a[2]
+    if type(target) == "table" and (rawget(target, "template") == "DisableUntrustedLayoutScriptsTemplate"
+      or rawget(target, "kind") == "AuraContainer") then
+      error("Frame:" .. k .. "(): Anchoring disallowed as dependent object would inherit forbidden aspects: UntrustedLayoutScriptExecution")
+    end
+  end
   if k == "SetPoint" then
     rawset(self, "point", a)
     local points = rawget(self, "points") or {}

@@ -263,7 +263,8 @@ end
 function M:Build()
   P.Target.Build(self, "PALADIN", JUDGEMENTS, JUDGEMENT_LAYOUT)
   P.Reminders.Build()
-  self:BuildOverlap()
+  -- Its own step: whatever goes wrong there never stops the seal and Divine Shield (test.11-14 it did).
+  P:Call("aura overlap warning", function() self:BuildOverlap() end)
   local area = P.areas.situational
   local size = P:Get("iconSize")
   -- The holder shows only in combat (its opacity): the countdown and the missing icon are inside it. It's the
@@ -464,10 +465,20 @@ end
 -- The warning: in a group, your aura is also another Paladin's. In the aura reminder's slot (that one is hidden
 -- while your aura is up): the suggested aura's icon, pulsing, "switch" below. Our own frame: shows in and out of
 -- combat (its opacity), out of combat not in rest areas when the reminders hide there.
+-- It hangs on the aura reminder's square, one of the Situational row's frames that hang from the game's sized
+-- displays, so it needs the same template as they do (2026-11-28, test.11-14: without it the game refused the
+-- anchor, "Anchoring disallowed ... UntrustedLayoutScriptExecution", and the error stopped the Paladin's build
+-- before the seal and Divine Shield were made). Its opacity is a plain frame above it (as each row item's `shown`),
+-- so showing and hiding it never touches a frame hung from the game's displays.
 function M:BuildOverlap()
   local area = P.areas.situational
+  if not self.overlapShown then
+    self.overlapShown = CreateFrame("Frame", nil, area)
+    self.overlapShown:SetAllPoints(area)
+    self.overlapShown:SetAlpha(0)
+  end
   if not self.overlapFrame then
-    local f = CreateFrame("Frame", nil, area)
+    local f = CreateFrame("Frame", nil, self.overlapShown, "DisableUntrustedLayoutScriptsTemplate")
     f.icon = f:CreateTexture(nil, "ARTWORK")
     f.icon:SetAllPoints()
     f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -476,7 +487,6 @@ function M:BuildOverlap()
     f.text:SetText("switch")
     f.text:SetTextColor(1, 0.35, 0.3)
     pcall(P.Auras.Pulse, f.icon)
-    f:SetAlpha(0)
     self.overlapFrame = f
   end
   local slot = P.Reminders.SlotFrame("aura")
@@ -487,7 +497,7 @@ end
 
 function M:UpdateOverlap()
   local f = self.overlapFrame
-  if not f then return end
+  if not f or not self.overlapShown then return end
   local show = P:Get("classes.PALADIN.auraOverlap.enabled") ~= false and group.overlap
     and P.Reminders.SlotFrame("aura") ~= nil and (IsInGroup and IsInGroup() or false)
   if show and not P.InCombat() and P:Get("reminders.hideResting") and P.Reminders.Resting() then show = false end
@@ -497,7 +507,7 @@ function M:UpdateOverlap()
       if aura.key == wanted then f.icon:SetTexture(P.SpellIcon(aura.nameIDs[1]) or 134400) end
     end
   end
-  f:SetAlpha(show and 1 or 0)
+  self.overlapShown:SetAlpha(show and 1 or 0)
 end
 
 -- Out of combat, a moment after things change (many aura events come at once in a group).
@@ -509,7 +519,7 @@ function M:QueueGroupScan()
     M:ScanGroupAuras()
     M:UpdateOverlap()
     P.Reminders.Build()  -- the suggested aura may have changed: its icon (rebuilt only if it did)
-    M:BuildOverlap()  -- the warning sits on the aura reminder's square (new after a rebuild)
+    P:Call("aura overlap warning", function() M:BuildOverlap() end)  -- on the aura reminder's square (new after a rebuild)
   end)
 end
 

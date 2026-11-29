@@ -4,7 +4,8 @@
 -- Warlock's by default), then your Immolate, Corruption and Bane of Agony (Forever's name for Curse of Agony:
 -- ForeverAuras' changelog and Soul Shards Forever's macros). Siphon Life is available but off by default.
 -- (Life Tap was in the author's list, but it leaves no buff on Forever (seen in game), so there is nothing to track.)
--- RIGHT RETICLE (P.Reticle): the shield from your Voidwalker's Sacrifice, as an arc that drains as it absorbs.
+-- RETICLE (P.Reticle): the shield from your Voidwalker's Sacrifice, as an arc that drains as it absorbs; left of your
+-- character by default, or right, or off (2026-11-28, the author); Power Word: Shield's arc takes the other side.
 -- REMINDER (P.Reminders): Demon Armor missing (Demon Skin counts, and is what's asked for before Demon Armor).
 -- Name IDs: Immolate 348, Corruption 172, Curse of Agony 980, Siphon Life 18265 are from the author's TellMeWhen Warlock
 -- profile (Forever IDs). Curse of the Elements: Forever's own IDs (see SPELLS). Demon Armor 706, Demon Skin 687/696
@@ -44,18 +45,24 @@ local REMINDERS = {
 
 local M = {}
 
+-- The Sacrifice arc's side: -1 left, 1 right, or nil when it's off (Shield.lua puts Power Word: Shield opposite).
+function M:SacrificeSide()
+  if not P:Get("classes.WARLOCK.sacrificeReticle.enabled") then return nil end
+  return P:Get("classes.WARLOCK.sacrificeReticle.side") == "right" and 1 or -1
+end
+
 function M:BuildReticle()
   local name = P.Spells.Name(SACRIFICE)
   local ids = P.Spells.IDs(name, SACRIFICE)
-  local enabled = P:Get("classes.WARLOCK.sacrificeReticle.enabled")
+  local side = self:SacrificeSide()
   local color, alpha = P:Get("classes.WARLOCK.sacrificeReticle.color"), P:Get("classes.WARLOCK.sacrificeReticle.alpha")
-  local signature = table.concat({ tostring(enabled), tostring(P:Get("reticle.gap")), tostring(P:Get("reticle.height")),
+  local signature = table.concat({ tostring(side), tostring(P:Get("reticle.gap")), tostring(P:Get("reticle.height")),
     tostring(P:Get("reticle.width")), table.concat(color, ","), tostring(alpha), P.Spells.Signature(ids) }, ";")
   if signature == self.reticleSignature then return end
   self.reticleSignature = signature
   P.Reticle.Clear(self)
-  if enabled and name and next(ids) then
-    P.Reticle.AbsorbArc(self, "procable_warlock_sacrifice", 1, ids, "HELPFUL|PLAYER", color, alpha)
+  if side and name and next(ids) then
+    P.Reticle.AbsorbArc(self, "procable_warlock_sacrifice", side, ids, "HELPFUL|PLAYER", color, alpha)
   end
 end
 
@@ -71,10 +78,27 @@ function M:OptionsPage(L)
     .. "only, unless \"From others\" is on.", "GameFontDisableSmall")
   P.Target.Options(L, "WARLOCK", SPELLS, ORDER)
   L:Heading("Reticle")
-  L:Check((P.SpellName(SACRIFICE[1]) or "Sacrifice") .. " shield (right arc)",
-    "Your Voidwalker's Sacrifice shield as an arc right of your character that drains as it absorbs.",
-    function() return P:Get("classes.WARLOCK.sacrificeReticle.enabled") end,
-    function(on) P:Set("classes.WARLOCK.sacrificeReticle.enabled", on); P:BuildClass() end)
+  -- Left or right, never both; neither ticked switches it off (2026-11-28, the author). Power Word: Shield's arc
+  -- (Shared page) takes the other side.
+  local sacrifice = P.SpellName(SACRIFICE[1]) or "Sacrifice"
+  local tip = "Your Voidwalker's " .. sacrifice .. " shield as an arc beside your character that drains as it "
+    .. "absorbs. Left or right (untick both to switch it off); Power Word: Shield's arc goes on the other side."
+  for _, choice in ipairs({ { side = "left", label = "left arc" }, { side = "right", label = "right arc" } }) do
+    L:Check(sacrifice .. " shield (" .. choice.label .. ")", tip,
+      function()
+        return P:Get("classes.WARLOCK.sacrificeReticle.enabled") == true
+          and (P:Get("classes.WARLOCK.sacrificeReticle.side") or "left") == choice.side
+      end,
+      function(on)
+        if on then
+          P:Set("classes.WARLOCK.sacrificeReticle.side", choice.side)
+          P:Set("classes.WARLOCK.sacrificeReticle.enabled", true)
+        else
+          P:Set("classes.WARLOCK.sacrificeReticle.enabled", false)
+        end
+        P:BuildClass()
+      end)
+  end
   L:ArcLook("classes.WARLOCK.sacrificeReticle")  L:Heading("Reminders")
   P.Reminders.Options(L, "WARLOCK", { REMINDERS[1] },
     { demonArmor = (P.SpellName(DEMON_ARMOR) or "Demon Armor") .. " missing" })

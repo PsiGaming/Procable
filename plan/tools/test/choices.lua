@@ -145,7 +145,7 @@ if CLASS == "PALADIN" then
   local mod = P:ClassModule()
   local function scan() mod:ScanGroupAuras(); mod:UpdateOverlap(); P.Reminders.Update() end
   local function state()
-    local f = mod.overlapFrame
+    local f = mod.overlapShown
     return "suggest " .. tostring(mod:SuggestedAura()) .. ", switch warning " .. ((rawget(f, "alpha") or 1) > 0 and "shown" or "hidden")
   end
   -- 2 Paladins, both Devotion (yours shows on you, theirs on them)

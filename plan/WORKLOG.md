@@ -2,6 +2,14 @@
 
 What was done and released when. Newest first. The current design is in `DESIGN.md`; this file is history.
 
+## 2026-11-28: `0.1-test.15` published (Paladin: seal and everything after it back)
+
+**Released:** `v0.1-test.15` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release. From the author's test of test.14 (Warlock and Druid reminders back and growing left; Paladin "totally broken"; debug file 2026-11-28):
+- **No seal, no Divine Shield on the Paladin since test.11:** at every login the build stopped with "Frame:SetAllPoints(): Anchoring disallowed as dependent object would inherit forbidden aspects: UntrustedLayoutScriptExecution". The "switch" warning (same aura as another Paladin) hung on the aura reminder's square, which since test.11 is a row frame hanging from the game's displays; the game refuses a plain frame there. The build stopped before the seal and Divine Shield were made. Now the warning frame uses the template the row frames use, its opacity is a plain frame above it, and it's built in its own protected step so it can never stop the seal again. The test stubs now enforce the game's rule (they reproduce the error on test.14's code).
+- The Paladin wasn't tested in game between test.08 and test.14, so this went unseen; the stubs didn't know the rule.
+- **Every class checked for the same bug:** a code search finds no other plain frame hung from the row's frames; all six classes run through login, a fight (form and target changes, aura events), a rebuild, spells changing and the options window under the new stub rule with no errors.
+- **Warlock: Sacrifice's arc left by default** (the author: both shields up showed them on the wrong sides), with "left arc" / "right arc" checkboxes on the Warlock page (one at a time, neither = off); Power Word: Shield's arc takes the other side.
+
 ## 2026-11-28: `0.1-test.14` published (missing-buff icons back)
 
 **Released:** `v0.1-test.14` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release.

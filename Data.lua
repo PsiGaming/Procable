@@ -53,7 +53,8 @@ P.profileDefaults = {
     -- Inner Fire's charges (the author's count: 20, unconfirmed for Forever) on the left arc, orange-yellow (the
     -- author's choice, 2026-11-27). Power Word: Shield is every class's (shieldArc below, Shield.lua).
     PRIEST = { innerFireReticle = { enabled = true, maxCharges = 20, color = { 1, 0.65, 0.15 }, alpha = 0.95 } },
-    WARLOCK = { sacrificeReticle = { enabled = true, color = { 0.7, 0.4, 1 }, alpha = 0.95 } },
+    -- side: "left" or "right" (2026-11-28, the author: Sacrifice left by default; Power Word: Shield takes the other).
+    WARLOCK = { sacrificeReticle = { enabled = true, side = "left", color = { 0.7, 0.4, 1 }, alpha = 0.95 } },
   },
   -- The reticle arcs beside the character (P.Reticle): distance from the centre anchor, size. Each arc has its own
   -- colour and opacity (2026-11-27).

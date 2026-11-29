@@ -1,6 +1,6 @@
 -- Procable: Power Word: Shield on you, for every class (decided 2026-11-27): an absorb arc (P.Reticle) that drains
--- as the shield soaks damage, from any Priest's shield. Right of your character; on a Warlock left, because the
--- Warlock's right arc is the Voidwalker's Sacrifice (the author's choice).
+-- as the shield soaks damage, from any Priest's shield. Right of your character; on a Warlock opposite the
+-- Voidwalker's Sacrifice arc, whose side the Warlock page sets (left by default; 2026-11-28, the author).
 --
 -- When it shows (the author's design, 2026-11-27):
 --   * All on the Shared options page (2026-11-28): "Show it on every class" (on by default), its colour and opacity;
@@ -141,7 +141,11 @@ function S.Build()
   local name = P.Spells.Name(POWER_WORD_SHIELD, true)
   local ids = P.Spells.IDs(name, POWER_WORD_SHIELD)
   local color, alpha = P:Get("shieldArc.color"), P:Get("shieldArc.alpha")
-  local side = P.classFile == "WARLOCK" and -1 or 1
+  -- Right of you; on a Warlock the side opposite the Sacrifice arc (left by default, so this one right), right when
+  -- Sacrifice's arc is off (2026-11-28, the author).
+  local side = 1
+  local module = P:ClassModule()
+  if P.classFile == "WARLOCK" and module and module.SacrificeSide then side = -(module:SacrificeSide() or -1) end
   local possible = Possible() and name ~= nil and next(ids) ~= nil
   local signature = table.concat({ tostring(possible), tostring(side), table.concat(color, ","), tostring(alpha),
     tostring(P:Get("reticle.gap")), tostring(P:Get("reticle.height")), tostring(P:Get("reticle.width")),
@@ -166,8 +170,8 @@ P:On("PLAYER_ENTERING_WORLD", function() S.Update() end)
 -- follows by default, the arc's look, then your class's own choice.
 function S.Options(L, classFile)
   L:Heading(P.SpellName(17) or "Power Word: Shield")
-  L:Text("An arc beside your character that drains as a Priest's shield on you absorbs damage (right of you; left on "
-    .. "a Warlock, whose right arc is Sacrifice).", "GameFontDisableSmall")
+  L:Text("An arc beside your character that drains as a Priest's shield on you absorbs damage (right of you; on "
+    .. "a Warlock opposite the Sacrifice arc, set on the Warlock page).", "GameFontDisableSmall")
   L:Check("Show it on every class", "What every class does on \"Default\" below.",
     function() return P:Get("shieldArc.enabled") end,
     function(on) P:Set("shieldArc.enabled", on); P:BuildClass() end)
