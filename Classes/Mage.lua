@@ -25,6 +25,9 @@ local REMINDERS = {
 }
 
 local M = {}
+-- MageProcs does the Mage's job: while it's loaded on this character Procable is off here, unless the Mage page's
+-- "Enable Procable while MageProcs is active" is on (Core.lua, companions).
+M.companion = "MageProcs"
 
 function M:Build()
   P.Reminders.Build()

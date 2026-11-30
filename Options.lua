@@ -424,8 +424,17 @@ local function RefreshInstance(instance)
   for _, fn in ipairs(instance.refresh) do P:Call("options refresh", fn) end
 end
 
--- Builds a page inside a scroll frame (pages can be taller than the window).
-local function BuildInstance(page, parent, x, y)
+-- The class page's place: its index in `pages`, and its category in Blizzard's Options once registered.
+local function ClassPageIndex()
+  for i, page in ipairs(pages) do
+    if page.classPage then return i end
+  end
+end
+local classCategory
+
+-- Builds a page inside a scroll frame (pages can be taller than the window). openClassPage: shows the class page
+-- (in the same window), for the note on pages greyed while Procable is off.
+local function BuildInstance(page, parent, x, y, openClassPage)
   local scroll = CreateFrame("ScrollFrame", nil, parent, "ScrollFrameTemplate")
   scroll:SetPoint("TOPLEFT", x, y)
   scroll:SetPoint("BOTTOMRIGHT", -24, 4)
@@ -437,6 +446,31 @@ local function BuildInstance(page, parent, x, y)
   page.build(L)
   L:EndRow()
   content:SetHeight(-L.y + 20)
+  -- Procable off on this character (a companion addon, Core.lua): every page but the class page is greyed and
+  -- takes no clicks, with a note saying where to turn Procable on.
+  if P.bypassedBy and not page.classPage then
+    content:SetAlpha(0.35)
+    local blocker = CreateFrame("Frame", nil, parent)
+    blocker:SetAllPoints(scroll)
+    blocker:SetFrameLevel(scroll:GetFrameLevel() + 10)
+    blocker:EnableMouse(true)
+    local note = blocker:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    note:SetPoint("TOP", blocker, "TOP", 0, -12)
+    note:SetWidth(PAGE_WIDTH - 80)
+    local module = P:ClassModule()
+    local title = (module and module.title) or "class"
+    note:SetText("Procable is off on this character while " .. P.bypassedBy .. " is active. To turn it on, go to "
+      .. "the " .. title .. " page.")
+    local go = CreateFrame("Button", nil, blocker, "UIPanelButtonTemplate")
+    go:SetSize(220, 24)
+    go:SetPoint("TOP", note, "BOTTOM", 0, -10)
+    go:SetText("Go to the " .. title .. " page")
+    go:SetScript("OnClick", function() if openClassPage then openClassPage() end end)
+    local back = blocker:CreateTexture(nil, "BACKGROUND")
+    back:SetColorTexture(0, 0, 0, 0.85)
+    back:SetPoint("TOPLEFT", note, "TOPLEFT", -10, 8)
+    back:SetPoint("BOTTOMRIGHT", note, "BOTTOMRIGHT", 10, -(10 + 24 + 8))  -- the button below the note, and a margin
+  end
   parent:HookScript("OnShow", function() RefreshInstance(instance) end)
   instances[#instances + 1] = instance
   return instance
@@ -559,12 +593,33 @@ pages[#pages + 1] = { title = "Layout", build = function(L)
     function(v) P:Set("reticle.width", v); P:BuildClass() end)
 end }
 
-pages[#pages + 1] = { title = function()
+-- The class page's top when the class's companion addon (MageProcs, Huntard) is loaded: whether Procable is off
+-- because of it, and the switch to run Procable alongside it (applies after a reload).
+local function CompanionSection(L, module)
+  local name = P:Companion()
+  if not name then return end
+  L:Heading(name)
+  if P.bypassedBy then
+    L:Text("Procable has detected " .. name .. " and is disabled on this character.", "GameFontHighlight")
+  else
+    L:Text(name .. " is active; Procable runs alongside it (your choice below).", "GameFontHighlight")
+  end
+  local path = "classes." .. module.classFile .. ".withCompanion"
+  L:Check("Enable Procable while " .. name .. " is active", "Takes effect after a reload.",
+    function() return P:Get(path) == true end, function(on) P:Set(path, on) end)
+  L:Button("Reload now", "Reloads the interface so the change takes effect.", function() ReloadUI() end)
+  L:EndRow()
+end
+
+pages[#pages + 1] = { classPage = true, title = function()
   local module = P:ClassModule()
   return module and module.title or "Your class"
 end, build = function(L)
   local module = P:ClassModule()
-  if module and module.OptionsPage then
+  if module then CompanionSection(L, module) end
+  if P.bypassedBy then
+    L:Text("Its other settings are available once Procable is on for this character.", "GameFontDisableSmall")
+  elseif module and module.OptionsPage then
     module:OptionsPage(L)
     if P.CrowdControl then P.CrowdControl.Options(L, P.classFile) end
   else
@@ -742,7 +797,7 @@ local function CreateWindow()
     frame:SetPoint("TOPLEFT", nav, "TOPRIGHT", PAD, -8)
     frame:SetPoint("BOTTOMRIGHT", -PAD, FOOTER + 4)
     frame:Hide()
-    BuildInstance(page, frame, 0, 0)
+    BuildInstance(page, frame, 0, 0, function() SelectPage(ClassPageIndex()) end)
     window.entries[i] = { page = frame, marker = marker, label = label }
   end
 
@@ -797,7 +852,9 @@ local function Canvas(page)
   local title = canvas:CreateFontString(nil, "OVERLAY", "GameFontHighlightHuge")
   title:SetPoint("TOPLEFT", 16, -16)
   title:SetText("Procable: " .. PageTitle(page))
-  BuildInstance(page, canvas, 16, -52)
+  BuildInstance(page, canvas, 16, -52, function()
+    if classCategory and Settings.OpenToCategory then pcall(Settings.OpenToCategory, classCategory:GetID()) end
+  end)
   return canvas
 end
 
@@ -806,5 +863,8 @@ function P:RegisterBlizzardOptions()
   local main = Settings.RegisterCanvasLayoutCategory(Canvas(pages[1]), "Procable")
   Settings.RegisterAddOnCategory(main)
   if not Settings.RegisterCanvasLayoutSubcategory then return end
-  for i = 2, #pages do Settings.RegisterCanvasLayoutSubcategory(main, Canvas(pages[i]), PageTitle(pages[i])) end
+  for i = 2, #pages do
+    local category = Settings.RegisterCanvasLayoutSubcategory(main, Canvas(pages[i]), PageTitle(pages[i]))
+    if pages[i].classPage then classCategory = category end
+  end
 end

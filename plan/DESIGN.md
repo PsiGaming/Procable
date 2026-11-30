@@ -150,6 +150,11 @@ Name IDs marked * are original Vanilla's from memory, **unconfirmed for Forever*
 
 Rogue, Warrior, Shaman later.
 
+## 9b. Companion addons (`Core.lua`)
+
+- **A class module may name an addon that already does its job** (`M.companion`): **MageProcs** for the Mage, **Huntard** for the Hunter (the author, 2026-11-30). When that addon is loaded on the character (`C_AddOns.IsAddOnLoaded`, at login), **Procable is off there**: nothing is built and every game event Procable listens to is unregistered (`P:On` / `P:OnUnit` register nothing new), so it costs nothing; the debug companion isn't loaded; unlocking is refused (nothing to move). The options stay open: **the class page** says "Procable has detected MageProcs and is disabled on this character" with **"Enable Procable while MageProcs is active"** (`classes.<CLASS>.withCompanion`, off by default) and a Reload button; **every other page is greyed** and takes no clicks, with a note and a **"Go to the <class> page" button** (Procable's window switches to the class page; Blizzard's Options open its class category, `Settings.OpenToCategory`). Decided at login, so the switch applies after a reload (no teardown of built displays needed). A chat line at login says so on such a character.
+- With the switch on, Procable runs as usual next to the other addon; its per-feature switches decide what it tracks (each reminder, each crowd-control spell and slow, each target debuff, the Power Word: Shield arc per class on the Shared page). The Mage has no barrier arc in Procable (its Ice Barrier entry is a missing-buff reminder); MageProcs draws its own shield bars.
+
 ## 10. Reticles (`Reticle.lua`)
 
 - Arcs left and right of the character (on the centre anchor) that **drain as the buff runs down**: the chosen look is like MageProcs' "Arc" style (vertical half-reticles), with **our own textures** (`Media/ReticleArc{Left,Right}.tga`, 64×256 white crescents with soft edges and faded ends, drawn by `plan/tools/make_arcs.py`; tinted by the arc's colour). Each arc is a vertical status bar using that texture: the game reveals it from the bottom up, so a full arc drains from the top down. A dark copy of the texture is the track.

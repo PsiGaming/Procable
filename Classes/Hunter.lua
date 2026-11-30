@@ -49,6 +49,9 @@ local REMINDERS = {
 }
 
 local M = {}
+-- Huntard does the Hunter's job: while it's loaded on this character Procable is off here, unless the Hunter page's
+-- "Enable Procable while Huntard is active" is on (Core.lua, companions).
+M.companion = "Huntard"
 
 function M:Build()
   P.Target.Build(self, "HUNTER", SPELLS, LAYOUT)

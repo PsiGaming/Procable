@@ -236,6 +236,10 @@ function P:RefreshGrid()
 end
 
 function P:SetUnlocked(on)
+  if on and self.bypassedBy then
+    self:Print("nothing to move: Procable is off on this character while " .. self.bypassedBy .. " is active.")
+    return
+  end
   if on and P.InCombat() then
     self:Print("can't unlock in combat.")
     return

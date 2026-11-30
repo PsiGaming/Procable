@@ -90,6 +90,8 @@ function Obj.method(self, k, ...)
   if k == "Disable" then rawset(self, "disabled", true); return end
   if k == "Enable" then rawset(self, "disabled", false); return end
   if k == "IsEnabled" then return not rawget(self, "disabled") end
+  if k == "UnregisterAllEvents" then self.events = {}; return end
+  if k == "UnregisterEvent" then self.events[a[1]] = nil; return end
   if k == "RegisterEvent" or k == "RegisterUnitEvent" then self.events[a[1]] = true; REGISTERED = REGISTERED or {}; if not rawget(self, "reg") then rawset(self, "reg", true); REGISTERED[#REGISTERED+1] = self end; return end
   -- slider template
   if k == "Init" then rawset(self, "value", a[1]); rawset(self, "range", { a[2], a[3] }); return end
@@ -241,8 +243,12 @@ function GetCVar(name) return CVARS[name] end
 function GetCVarBool(name) return CVARS[name] == "1" end
 function SetCVar(name, value) CVARS[name] = tostring(value) end
 C_UnitAuras = { GetAuraDataByIndex = function(unit, i) return PLAYERAURAS[i] end }
-C_AddOns = { GetAddOnMetadata = function() return "0.1-test.00" end, GetAddOnInfo = function(n) return n, n, "", true, "DEMAND_LOADED" end }
+LOADEDADDONS = {}  -- other addons loaded on the character (a test sets LOADEDADDONS.MageProcs = true)
+C_AddOns = { GetAddOnMetadata = function() return "0.1-test.00" end, GetAddOnInfo = function(n) return n, n, "", true, "DEMAND_LOADED" end,
+  IsAddOnLoaded = function(n) return LOADEDADDONS[n] == true, LOADEDADDONS[n] == true end }
 Settings = { RegisterCanvasLayoutCategory = function(f, n) return { name = n } end, RegisterAddOnCategory = function() end,
-  RegisterCanvasLayoutSubcategory = function(p, f, n) SUBCATS = SUBCATS or {}; SUBCATS[#SUBCATS+1] = n end }
+  RegisterCanvasLayoutSubcategory = function(p, f, n) SUBCATS = SUBCATS or {}; SUBCATS[#SUBCATS+1] = n
+    return { GetID = function() return n end } end,
+  OpenToCategory = function(id) OPENEDCATEGORY = id end }
 SlashCmdList = {}
 function debugprofilestop() return os.clock() * 1000 end

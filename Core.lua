@@ -67,6 +67,7 @@ end
 
 -- Loads the debug companion (out of combat). Returns nothing; prints why when it can't.
 function P:LoadDebug()
+  if self.bypassedBy then return end
   self:OutOfCombat("load debug", function()
     if self.debugSink then return end
     local ok, loaded, reason = pcall(C_AddOns.LoadAddOn, "Procable_Debug")
@@ -92,7 +93,7 @@ local handlers = {}
 function P:On(event, fn)
   if not handlers[event] then
     handlers[event] = {}
-    eventFrame:RegisterEvent(event)
+    if not P.bypassedBy then eventFrame:RegisterEvent(event) end
   end
   table.insert(handlers[event], fn)
 end
@@ -105,7 +106,7 @@ function P:OnUnit(event, unit, fn)
   if not f then
     f = CreateFrame("Frame")
     f.handlers = {}
-    f:RegisterUnitEvent(event, unit)
+    if not P.bypassedBy then f:RegisterUnitEvent(event, unit) end
     f:SetScript("OnEvent", function(_, e, ...)
       for _, h in ipairs(f.handlers) do P:Call(e, h, e, ...) end
     end)
@@ -156,6 +157,34 @@ function P:RegisterClass(classFile, module)
   self.modules[classFile] = module
 end
 
+-- Companions: a class module may name another addon that already does its job (M.companion: MageProcs for the
+-- Mage, Huntard for the Hunter). When that addon is loaded on this character, Procable is off here unless the
+-- class's "Enable Procable while ... is active" setting is on: nothing is built and every game event Procable
+-- listens to is unregistered, so it costs nothing; the options stay open (the class page says why and has the
+-- switch; the other pages are greyed). Decided at login: a change of the setting applies after a reload.
+local function LoadedCompanion()
+  local module = P:ClassModule()
+  local name = module and module.companion
+  if not name then return nil end
+  local ok, loaded = pcall(C_AddOns.IsAddOnLoaded, name)
+  if ok and loaded == true then return name end
+end
+
+function P:Companion()
+  return LoadedCompanion()
+end
+
+local function Bypass()
+  local name = LoadedCompanion()
+  if not name or P:Get("classes." .. P.classFile .. ".withCompanion") then return false end
+  P.bypassedBy = name
+  eventFrame:UnregisterAllEvents()
+  for _, f in pairs(unitFrames) do f:UnregisterAllEvents() end
+  P:Print(name .. " is active on this character, so Procable is off here. To run both, use the switch on "
+    .. "Procable's " .. (P:ClassModule().title or P.classFile) .. " page (/pro).")
+  return true
+end
+
 function P:ClassModule()
   return self.modules[self.classFile]
 end
@@ -177,6 +206,7 @@ end
 -- one per step.
 local buildSoonToken = 0
 function P:BuildClass()
+  if self.bypassedBy then return end
   local module = self:ClassModule()
   if not module or not module.Build then return end
   if self.buildSoon then
@@ -221,9 +251,11 @@ end)
 P:On("PLAYER_LOGIN", function()
   P.classFile = select(2, UnitClass("player"))
   P:CheckCharacterKey()
-  if P:GetGlobal("debug.collect") then P:LoadDebug() end
   P:BuildLayout()
-  P:BuildClass()
+  if not Bypass() then
+    if P:GetGlobal("debug.collect") then P:LoadDebug() end
+    P:BuildClass()
+  end
   if P.CreateMinimapButton then P:Call("minimap", P.CreateMinimapButton, P) end
   if P.RegisterBlizzardOptions then P:Call("options", P.RegisterBlizzardOptions, P) end
 end)

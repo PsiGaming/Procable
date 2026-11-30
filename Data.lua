@@ -62,6 +62,9 @@ P.profileDefaults = {
       -- combat only: a healer's mana goes to heals mid-pull), "combat" or "always".
       reminders = { innerFire = { when = "combat", dungeonRules = true, dungeonWhen = "out" } } },
     -- side: "left" or "right" (2026-11-28, the author: Sacrifice left by default; Power Word: Shield takes the other).
+    -- withCompanion: Procable runs even while the class's companion addon (MageProcs, Huntard) is loaded.
+    MAGE = { withCompanion = false },
+    HUNTER = { withCompanion = false },
     WARLOCK = { sacrificeReticle = { enabled = true, side = "left", color = { 0.7, 0.4, 1 }, alpha = 0.95 } },
   },
   -- The reticle arcs beside the character (P.Reticle): distance from the centre anchor, size. Each arc has its own

@@ -2,6 +2,14 @@
 
 What was done and released when. Newest first. The current design is in `DESIGN.md`; this file is history.
 
+## 2026-11-30: `0.1-test.19` published (MageProcs and Huntard detection)
+
+**Released:** `v0.1-test.19` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release.
+
+- **Companion addons** (the author): on a Mage with MageProcs loaded, or a Hunter with Huntard, Procable is off on that character: nothing built, every event unregistered, no debug companion, unlocking refused; the options stay open, the class page says why and has "Enable Procable while ... is active" (applies after a reload), the other pages are greyed with a "Go to the <class> page" button. DESIGN.md §9b.
+- The per-feature switches the author asked about already exist (each reminder, crowd-control spell, slow, target debuff; the Power Word: Shield arc per class). Procable's Mage has no barrier arc.
+- Tests: new scenario `companion.lua` (MAGE, HUNTER; `WITH=1` for the switch on; other classes ignore both addons).
+
 ## 2026-11-30: `0.1-test.18` published (Paladin seal options, Situational area hidden on flights)
 
 **Released:** `v0.1-test.18` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release.
