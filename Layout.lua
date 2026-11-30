@@ -258,3 +258,26 @@ P:On("PLAYER_REGEN_DISABLED", function()
     P:Print("layout locked for the fight.")
   end
 end)
+
+-- On a flight path the Situational area hides: nothing in it can be acted on while flying (buffs, seals). Whether
+-- you're on one (UnitOnTaxi) is read when the game takes control of your character and when it gives it back (a
+-- flight's start and end), once more a second later in case the flag follows the event, and on entering the world.
+-- Boats and zeppelins can't be told apart from standing on the ground (the game has no function for them).
+local onTaxi = false
+local function CheckTaxi()
+  local ok, flying = pcall(UnitOnTaxi, "player")
+  if not ok or P.IsSecret(flying) then return end
+  flying = flying == true
+  if flying == onTaxi then return end
+  onTaxi = flying
+  local area = P.areas and P.areas.situational
+  if area then area:SetShown(not flying) end
+  P:Debug("taxi", { on = flying })
+end
+local function CheckTaxiSoon()
+  CheckTaxi()
+  C_Timer.After(1, CheckTaxi)
+end
+P:On("PLAYER_CONTROL_LOST", CheckTaxiSoon)
+P:On("PLAYER_CONTROL_GAINED", CheckTaxiSoon)
+P:On("PLAYER_ENTERING_WORLD", CheckTaxiSoon)

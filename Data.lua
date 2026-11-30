@@ -39,7 +39,10 @@ P.profileDefaults = {
   reminders = { hideResting = true },  -- no missing-buff reminders in rest areas (cities, inns)
   classes = {
     PALADIN = {
-      seal = { enabled = true, threshold = 4, sound = true, refreshSound = "default", missingSound = "default" },
+      -- when: "combat" (in combat only) or "outside" (also out of combat outside rest areas); enabled = false: off.
+      -- missingAlpha: the no-seal icon's own opacity; activeAlpha: the seal's own icon while it's up (0: not shown).
+      seal = { enabled = true, when = "combat", missingAlpha = 1, activeAlpha = 0, threshold = 4, sound = true, refreshSound = "default",
+        missingSound = "default" },
       divineShield = { enabled = true },
       auraOverlap = { enabled = true },  -- same aura as another Paladin in your group (2026-11-28)
       -- When "no aura" shows: "combat" (in combat only) or "outside" (also out of combat, except in rest areas).

@@ -1,0 +1,54 @@
+-- The Paladin seal's "Track your seal" setting (in combat only / outside rest areas / off), the no-seal icon's own
+-- opacity, and the Situational area hiding on a flight path (any class; run as PALADIN).
+local P = NS
+local M = P:ClassModule()
+local function fire(event, ...) for _, f in ipairs(REGISTERED) do if rawget(f, "events")[event] then FIRE(f, "OnEvent", event, ...) end end end
+fire("ADDON_LOADED", "Procable"); fire("PLAYER_LOGIN"); fire("PLAYER_ENTERING_WORLD")
+local function rebuild() P:BuildClass(); ADVANCE(NOW + 1) end
+local function seal() return M.holder and M.holder.alpha or "none" end
+local function fight(on) INCOMBAT = on; fire(on and "PLAYER_REGEN_DISABLED" or "PLAYER_REGEN_ENABLED") end
+
+print("default (in combat only): out of combat", seal()); fight(true); print("  in combat", seal()); fight(false)
+print("  out of combat again", seal())
+
+P:Set("classes.PALADIN.seal.when", "outside"); rebuild()
+print("outside rest areas: out of combat, not resting", seal())
+RESTING = true; fire("PLAYER_UPDATE_RESTING"); print("  in a city or inn", seal())
+fight(true); print("  in combat in a city", seal()); fight(false)
+RESTING = false; fire("PLAYER_UPDATE_RESTING"); print("  left the city", seal())
+
+P:Set("classes.PALADIN.seal.enabled", false); rebuild()
+print("off: container", tostring(M.sealContainer ~= nil), "out of combat", seal()); fight(true)
+print("  in combat", seal()); fight(false)
+P:Set("classes.PALADIN.seal.enabled", true); P:Set("classes.PALADIN.seal.when", nil); rebuild()
+
+print("no-seal icon opacity (default):", M.missingIcon and M.missingIcon.alpha)
+P:Set("classes.PALADIN.seal.missingAlpha", 0.4); rebuild()
+print("  set to 0.4, after a rebuild:", M.missingIcon and M.missingIcon.alpha)
+P:Set("classes.PALADIN.seal.missingAlpha", nil); rebuild()
+
+local function activeIcons()
+  local alphas = {}
+  for _, s in ipairs(SLOTS) do
+    if type(s.key) == "string" and s.key:find("^procable_seal_") and s.key ~= "procable_seal_missing" then
+      local found = "hidden"
+      for _, f in ipairs(FRAMES) do
+        if f.kind == "CreateTexture" and rawget(f, "parent") == s.button and rawget(f, "alpha") ~= 1 then found = f.alpha end
+      end
+      alphas[#alphas + 1] = tostring(found)
+    end
+  end
+  return table.concat(alphas, ",")
+end
+print("active seal icon (default 0), per seal slot:", activeIcons())
+P:Set("classes.PALADIN.seal.activeAlpha", 0.3); wipe(SLOTS); rebuild()
+print("  set to 0.3, per seal slot:", activeIcons())
+P:Set("classes.PALADIN.seal.activeAlpha", nil); wipe(SLOTS); rebuild()
+
+local area = P.areas.situational
+print("flight: before", tostring(area.shown))
+ONTAXI = true; fire("PLAYER_CONTROL_LOST"); print("  flight starts", tostring(area.shown))
+ADVANCE(NOW + 2); print("  a second later", tostring(area.shown))
+ONTAXI = false; fire("PLAYER_CONTROL_GAINED"); print("  landed", tostring(area.shown))
+ONTAXI = false; fire("PLAYER_CONTROL_LOST"); ADVANCE(NOW + 2); print("  control lost without a flight (a stun)", tostring(area.shown))
+for _, l in ipairs(OUT) do if l:find("error") then print("ERR", l) end end

@@ -2,6 +2,15 @@
 
 What was done and released when. Newest first. The current design is in `DESIGN.md`; this file is history.
 
+## 2026-11-30: `0.1-test.18` published (Paladin seal options, Situational area hidden on flights)
+
+**Released:** `v0.1-test.18` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release.
+
+From the author's test of test.17 (two debug files, 2026-11-29 and -30, no errors; shield arc confirmed working with another player's shields on a Paladin; no refused arc writes in 418 fights):
+- **Paladin seal:** "Track your seal" is a dropdown: In combat only (default), Outside rest areas (also out of combat, not in cities, inns or at a campfire), Off. **Active seal opacity** (default 0): your seal's own icon while it's up, so you see which seal is on. **Missing seal opacity**: the no-seal icon's own. The last seconds' countdown stays at full opacity. The seal's place in the Situational row follows the same rule.
+- **The Situational area hides on a flight path** (`UnitOnTaxi`, read at the game's control lost / gained events); boats and zeppelins can't be detected.
+- Tests: new scenario `seal.lua` (the seal's three settings, the no-seal opacity, flights).
+
 ## 2026-11-29: `0.1-test.17` published (shield arc rebuilt, grid on whole pixels, Dominos-style minimap button)
 
 **Released:** `v0.1-test.17` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release.

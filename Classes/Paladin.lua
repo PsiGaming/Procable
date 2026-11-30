@@ -1,10 +1,12 @@
 -- Procable: Paladin.
 --
 -- SEAL (the author's setup, 2026-11-26, plan/BRIEF.md "Seal widget"):
---   * out of combat nothing shows;
---   * entering combat with no seal up: one generic seal icon in black and white, the same for every spec (Pally Seal
---     Cooldowns' missing-seal icon);
---   * any seal up: the icon vanishes;
+--   * when it shows (a setting): in combat only (the default; out of combat nothing shows), or outside rest areas
+--     (also out of combat, but not in cities, inns or at a campfire), or off;
+--   * no seal up: one generic seal icon in black and white, the same for every spec (Pally Seal Cooldowns'
+--     missing-seal icon), with an opacity of its own (a setting);
+--   * a seal up: its own icon, at the "active seal" opacity (a setting, 0 by default: not shown);
+--   * any seal up: the no-seal icon vanishes;
 --   * in the seal's last seconds (4 by default): its icon with a yellow countdown;
 --   * sounds: one when the seal is about to run out, one when it's missing in combat.
 -- How: both icons are Blizzard's aura display, so the game decides from the real seal, also in combat: the
@@ -233,6 +235,14 @@ end
 -- Building the widgets (out of combat)
 ---------------------------------------------------------------------------
 
+-- Whether the seal's place shows (its square in the Situational row, the countdown and the no-seal icon in it):
+-- always in a fight; out of combat only with "outside rest areas", and not in a city, an inn or at a campfire.
+function M:SealShown(fighting)
+  if not self.sealContainer then return false end
+  if fighting then return true end
+  return P:Get("classes.PALADIN.seal.when") == "outside" and not P.Reminders.Resting()
+end
+
 function M:Build()
   P.Target.Build(self, "PALADIN", JUDGEMENTS, JUDGEMENT_LAYOUT)
   P.Reminders.Build()
@@ -240,11 +250,11 @@ function M:Build()
   P:Call("aura overlap warning", function() self:BuildOverlap() end)
   local area = P.areas.situational
   local size = P:Get("iconSize")
-  -- The holder shows only in combat (its opacity): the countdown and the missing icon are inside it. It's the
-  -- Situational row's first item (the place nearest you; P.Reminders places it, see M:RowItems).
+  -- The holder shows by its opacity, when M:SealShown says (set by P.Reminders.Update through M:RowItems): the
+  -- countdown and the missing icon are inside it. It's the Situational row's first item (the place nearest you;
+  -- P.Reminders places it).
   if not self.holder then self.holder = CreateFrame("Frame", nil, area) end
   self.holder:SetSize(size, size)
-  self.holder:SetAlpha(P.InCombat() and 1 or 0)
 
   local ids = self:SealIDs()
   for key, set in pairs(ids) do P:Track("seal", key, set) end
@@ -253,6 +263,7 @@ function M:Build()
   -- Blizzard's displays are only rebuilt when something they depend on changed (SPELLS_CHANGED fires often,
   -- and every rebuild creates new displays).
   local parts = { tostring(P:Get("classes.PALADIN.seal.enabled")), tostring(P:Get("classes.PALADIN.seal.threshold")),
+    tostring(P:Get("classes.PALADIN.seal.activeAlpha")),
     tostring(P:Get("classes.PALADIN.divineShield.enabled")), tostring(size), tostring(P:Get("rowSpacing")),
     tostring(P:Get("swipe")) }
   for _, key in ipairs(SEAL_ORDER) do
@@ -263,6 +274,7 @@ function M:Build()
   end
   local signature = table.concat(parts, ";")
   if signature == self.signature then
+    self:ApplyMissingAlpha()
     self:RowItems()
     self:ReadSeal()
     return
@@ -286,7 +298,8 @@ function M:Build()
         for id in pairs(set) do any[id] = true end
         if self.sealContainer then
           P.Auras.AddCountdownSlot(self.sealContainer, "procable_seal_" .. key, "HELPFUL|PLAYER", set, self.holder,
-            size, window, P.SpellIcon(first) or 134400, YELLOW[1], YELLOW[2], YELLOW[3])
+            size, window, P.SpellIcon(first) or 134400, YELLOW[1], YELLOW[2], YELLOW[3],
+            { iconAlpha = P:Get("classes.PALADIN.seal.activeAlpha") })
         end
       end
     end
@@ -317,8 +330,14 @@ function M:Build()
       "HELPFUL|PLAYER", P.IdSet(DIVINE_SHIELD), size, P:Get("rowSpacing"))
   end
 
+  self:ApplyMissingAlpha()
   self:RowItems()
   self:ReadSeal()
+end
+
+-- The no-seal icon's own opacity (a setting; the icon is Procable's texture, so it may change at any time).
+function M:ApplyMissingAlpha()
+  if self.missingIcon then self.missingIcon:SetAlpha(P:Get("classes.PALADIN.seal.missingAlpha")) end
 end
 
 -- The Situational row's first items (P.Reminders: the row): the seal, its place always in combat and none out of
@@ -328,7 +347,8 @@ function M:RowItems()
   local items = {}
   if self.holder then
     items[#items + 1] = { anchor = self.holder, edge = { self.holder, "TOPLEFT", -spacing, 0 },
-      active = function(fighting) return fighting and M.sealContainer ~= nil end }
+      active = function(fighting) return M:SealShown(fighting) end,
+      onActive = function(on) M.holder:SetAlpha(on and 1 or 0) end }
   end
   if self.shieldContainer then
     items[#items + 1] = { anchor = self.shieldHolder, edge = { self.shieldContainer, "TOPLEFT", 1, 0 },
@@ -520,13 +540,11 @@ function M:Init()
     if not P.InCombat() then M:ReadSeal() end
   end)
   P:On("PLAYER_REGEN_DISABLED", function()
-    if M.holder then M.holder:SetAlpha(1) end
     M:Schedule()
     M:MissingAlert()
   end)
   P:On("PLAYER_REGEN_ENABLED", function()
     CancelTimers()
-    if M.holder then M.holder:SetAlpha(0) end
     M:ReadSeal()
   end)
   -- New ranks or talents: rebuild (out of combat; P:BuildClass waits for the fight to end).
@@ -540,10 +558,31 @@ end
 
 function M:OptionsPage(L)
   L:Heading("Seal")
-  L:Text("Out of combat nothing shows. In combat with no seal up, a seal icon shows in black and white; with a "
-    .. "seal up it vanishes, and comes back with a yellow countdown in its last seconds.", "GameFontDisableSmall")
-  L:Check("Track your seal", nil, function() return P:Get("classes.PALADIN.seal.enabled") end,
-    function(on) P:Set("classes.PALADIN.seal.enabled", on); P:BuildClass() end)
+  L:Text("With no seal up, a seal icon shows in black and white; with a seal up, your seal's icon (if its opacity "
+    .. "is above 0), and in its last seconds a yellow countdown.", "GameFontDisableSmall")
+  L:Choice("Track your seal", {
+    { key = "combat", label = "In combat only" },
+    { key = "outside", label = "Outside rest areas" },
+    { key = "off", label = "Off" },
+  }, function()
+    if P:Get("classes.PALADIN.seal.enabled") == false then return "off" end
+    return P:Get("classes.PALADIN.seal.when") or "combat"
+  end, function(key)
+    P:Set("classes.PALADIN.seal.enabled", key ~= "off")
+    if key ~= "off" then P:Set("classes.PALADIN.seal.when", key) end
+    P:BuildClass()
+  end)
+  L:Text("Outside rest areas: also out of combat, but not in cities, inns or at a campfire; always in combat.",
+    "GameFontDisableSmall")
+  L:Slider("Active seal opacity", 0, 1, 0.05, function() return P:Get("classes.PALADIN.seal.activeAlpha") end,
+    function(v) P:Set("classes.PALADIN.seal.activeAlpha", v); P:BuildClass() end)
+  L:Text("Your seal's own icon while it's up (0 = not shown). Its last seconds' countdown is always at full opacity.",
+    "GameFontDisableSmall")
+  L:Slider("Missing seal opacity", 0.1, 1, 0.05, function() return P:Get("classes.PALADIN.seal.missingAlpha") end,
+    function(v)
+      P:Set("classes.PALADIN.seal.missingAlpha", v)
+      M:ApplyMissingAlpha()
+    end)
   L:Slider("Countdown from (seconds)", 1, 10, 1, function() return P:Get("classes.PALADIN.seal.threshold") end,
     function(v) P:Set("classes.PALADIN.seal.threshold", v); P:BuildClass() end)
   L:Check("Sounds", "A sound when the seal is about to run out, and one when it's missing in combat.",

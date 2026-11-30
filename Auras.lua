@@ -279,6 +279,15 @@ function A.AddCountdownSlot(container, key, filter, idSet, holder, size, window,
         pcall(btn.EnableMouse, btn, false)
         HideDefaultIcon(btn)
         pcall(btn.ClearAllPoints, btn)
+        if opts.iconAlpha and opts.iconAlpha > 0 then
+          -- The aura's own icon the whole time it's up, at its own opacity (set here, while the button may still
+          -- be changed); the countdown, drawn over it in its last seconds, covers it at full opacity.
+          local icon = btn:CreateTexture(nil, "ARTWORK")
+          icon:SetAllPoints(btn)
+          icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+          icon:SetAlpha(opts.iconAlpha)
+          pcall(btn.SetIcon, btn, icon)
+        end
         if opts.anchorTo then
           -- The game's button itself sits on the place (one icon square at its right edge); its text stays inside
           -- it, so it shows and hides with the button (test.12: the text hung outside it and stayed on screen).

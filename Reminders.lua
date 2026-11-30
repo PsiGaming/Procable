@@ -286,7 +286,8 @@ BuildReminders = function()
   R.Scan(true)
 end
 
--- The class's own items, before the reminders (from its Build, out of combat): { anchor, edge, active(fighting) }.
+-- The class's own items, before the reminders (from its Build, out of combat): { anchor, edge, active(fighting) },
+-- and onActive(on) for an item shown by its own frame's opacity (the seal), told on every update.
 function R.SetOwnItems(items)
   ownItems = items or {}
   R.Update()
@@ -397,7 +398,9 @@ function R.Update()
   local at = area and rowStart
   for _, item in ipairs(ownItems) do
     if at then Moved(pcall(Place, item.anchor, at)) end
-    if item.active(fighting) then at = item.edge end
+    local active = item.active(fighting)
+    if item.onActive then item.onActive(active) end  -- an item that shows by its own frame's opacity (the seal)
+    if active then at = item.edge end
   end
   local resting = P:Get("reminders.hideResting") and Resting()
   for _, slot in ipairs(slots) do

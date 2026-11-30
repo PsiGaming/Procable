@@ -234,6 +234,8 @@ function PLAYASSIGNED() for _, g in ipairs(ASSIGNED or {}) do FIRE(g, "OnPlay") 
 function GetShapeshiftForm() return FORM end
 RESTING = false
 function IsResting() return RESTING end
+ONTAXI = false
+function UnitOnTaxi() return ONTAXI end
 CVARS = { nameplateShowEnemies = "0", nameplateMaxDistance = "45" }
 function GetCVar(name) return CVARS[name] end
 function GetCVarBool(name) return CVARS[name] == "1" end
