@@ -31,8 +31,10 @@ local TEXTURE = "Interface\\AddOns\\Procable\\Media\\ReticleArc"
 local absorbArcs = {}  -- every absorb arc: { state, holder, container, bar }
 
 -- An arc on `parent`, placed beside the centre anchor. side: -1 left, 1 right. color { r, g, b } and alpha: each
--- arc's own settings (2026-11-27, the author: colour and opacity per arc). template: for a bar inside a clip.
-function R.MakeArc(parent, side, color, alpha, template)
+-- arc's own settings (2026-11-27, the author: colour and opacity per arc); trackAlpha: the opacity of the dark arc
+-- behind it, which shows where the arc has drained (its own setting, 0.35 by default). template: for a bar inside a
+-- clip.
+function R.MakeArc(parent, side, color, alpha, trackAlpha, template)
   local gap, height, width = P:Get("reticle.gap"), P:Get("reticle.height"), P:Get("reticle.width")
   local file = TEXTURE .. (side < 0 and "Left" or "Right")
   local bar = CreateFrame("StatusBar", nil, parent, template)
@@ -45,7 +47,7 @@ function R.MakeArc(parent, side, color, alpha, template)
   local track = bar:CreateTexture(nil, "BACKGROUND")
   track:SetAllPoints()
   track:SetTexture(file)
-  track:SetVertexColor(0, 0, 0, 0.35)
+  track:SetVertexColor(0, 0, 0, trackAlpha or 0.35)
   return bar
 end
 
@@ -81,11 +83,11 @@ function R.Clear(state)
   end
 end
 
-function R.StackArc(state, key, side, ids, filter, maxStacks, color, alpha)
+function R.StackArc(state, key, side, ids, filter, maxStacks, color, alpha, trackAlpha)
   local container = Container(state)
   if not container then return end
   P.Auras.AddStackBarSlot(container, key, filter, ids, state.reticleHolder, maxStacks,
-    function(button) return R.MakeArc(button, side, color, alpha) end)
+    function(button) return R.MakeArc(button, side, color, alpha, trackAlpha) end)
 end
 
 ---------------------------------------------------------------------------
@@ -201,14 +203,14 @@ local function OnAura(_, _, info)
 end
 
 -- An arc for the absorb shield `ids` (on you, matching `filter`), beside the centre anchor on `side`.
-function R.AbsorbArc(state, key, side, ids, filter, color, alpha)
+function R.AbsorbArc(state, key, side, ids, filter, color, alpha, trackAlpha)
   local gap, height, width = P:Get("reticle.gap"), P:Get("reticle.height"), P:Get("reticle.width")
   local holder = CreateFrame("Frame", nil, Holder(state))
   holder:SetSize(width, height)
   holder:SetPoint("CENTER", P.anchor, "CENTER", side * gap, 0)
   local arc = { state = state, holder = holder, ids = ids }
   arc.container = P.Auras.AddPresentClip("player", holder, key, filter, ids, width, height, function(clip)
-    arc.bar = R.MakeArc(clip, side, color, alpha, "DisableUntrustedLayoutScriptsTemplate")
+    arc.bar = R.MakeArc(clip, side, color, alpha, trackAlpha, "DisableUntrustedLayoutScriptsTemplate")
     arc.bar:SetMinMaxValues(0, 1)
     arc.bar:SetValue(0)
   end)

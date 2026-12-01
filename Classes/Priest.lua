@@ -63,15 +63,16 @@ function M:BuildReticle()
   local fireIDs = P.Spells.IDs(fireName)
   local fireOn = P:Get("classes.PRIEST.innerFireReticle.enabled")
   local color, alpha = P:Get("classes.PRIEST.innerFireReticle.color"), P:Get("classes.PRIEST.innerFireReticle.alpha")
+  local trackAlpha = P:Get("classes.PRIEST.innerFireReticle.trackAlpha")
   local signature = table.concat({ tostring(fireOn), tostring(P:Get("classes.PRIEST.innerFireReticle.maxCharges")),
     tostring(P:Get("reticle.gap")), tostring(P:Get("reticle.height")), tostring(P:Get("reticle.width")),
-    table.concat(color, ","), tostring(alpha), P.Spells.Signature(fireIDs) }, ";")
+    table.concat(color, ","), tostring(alpha), tostring(trackAlpha), P.Spells.Signature(fireIDs) }, ";")
   if signature == self.reticleSignature then return end
   self.reticleSignature = signature
   P.Reticle.Clear(self)
   if fireOn and next(fireIDs) then
     P.Reticle.StackArc(self, "procable_priest_innerfire", -1, fireIDs, "HELPFUL|PLAYER",
-      P:Get("classes.PRIEST.innerFireReticle.maxCharges"), color, alpha)
+      P:Get("classes.PRIEST.innerFireReticle.maxCharges"), color, alpha, trackAlpha)
   end
 end
 

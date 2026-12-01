@@ -56,13 +56,15 @@ function M:BuildReticle()
   local ids = P.Spells.IDs(name, SACRIFICE)
   local side = self:SacrificeSide()
   local color, alpha = P:Get("classes.WARLOCK.sacrificeReticle.color"), P:Get("classes.WARLOCK.sacrificeReticle.alpha")
+  local trackAlpha = P:Get("classes.WARLOCK.sacrificeReticle.trackAlpha")
   local signature = table.concat({ tostring(side), tostring(P:Get("reticle.gap")), tostring(P:Get("reticle.height")),
-    tostring(P:Get("reticle.width")), table.concat(color, ","), tostring(alpha), P.Spells.Signature(ids) }, ";")
+    tostring(P:Get("reticle.width")), table.concat(color, ","), tostring(alpha), tostring(trackAlpha),
+    P.Spells.Signature(ids) }, ";")
   if signature == self.reticleSignature then return end
   self.reticleSignature = signature
   P.Reticle.Clear(self)
   if side and name and next(ids) then
-    P.Reticle.AbsorbArc(self, "procable_warlock_sacrifice", side, ids, "HELPFUL|PLAYER", color, alpha)
+    P.Reticle.AbsorbArc(self, "procable_warlock_sacrifice", side, ids, "HELPFUL|PLAYER", color, alpha, trackAlpha)
   end
 end
 

@@ -228,6 +228,8 @@ function M:OnCast(spellID)
     self.state.key = key
     self.state.expires = GetTime() + (durations[key] or DEFAULT_DURATION)
     self:Schedule()
+    -- A seal cast in the wait after a fight starts the wait again.
+    if not P.InCombat() and self:Lingering() then self:Linger() end
   end
 end
 
@@ -235,12 +237,34 @@ end
 -- Building the widgets (out of combat)
 ---------------------------------------------------------------------------
 
+-- "In combat, then a delay": after a fight the seal's place stays until `delay` seconds pass without a new fight or
+-- a seal cast (each starts the wait again). lingerUntil: when it goes; the timer updates the row then.
+local lingerUntil, lingerTimer
+
+function M:Linger()
+  if lingerTimer then lingerTimer:Cancel() end
+  local delay = P:Get("classes.PALADIN.seal.delay")
+  lingerUntil = GetTime() + delay
+  lingerTimer = C_Timer.NewTimer(delay + 0.05, function()
+    lingerTimer = nil
+    P.Reminders.Update()
+  end)
+  P.Reminders.Update()
+end
+
+function M:Lingering()
+  return lingerUntil ~= nil and GetTime() < lingerUntil
+end
+
 -- Whether the seal's place shows (its square in the Situational row, the countdown and the no-seal icon in it):
--- always in a fight; out of combat only with "outside rest areas", and not in a city, an inn or at a campfire.
+-- always in a fight; out of combat with "outside rest areas" (not in a city, an inn or at a campfire), or with
+-- "in combat, then a delay" while the wait after the fight runs.
 function M:SealShown(fighting)
   if not self.sealContainer then return false end
   if fighting then return true end
-  return P:Get("classes.PALADIN.seal.when") == "outside" and not P.Reminders.Resting()
+  local when = P:Get("classes.PALADIN.seal.when")
+  if when == "delay" then return self:Lingering() end
+  return when == "outside" and not P.Reminders.Resting()
 end
 
 function M:Build()
@@ -263,7 +287,7 @@ function M:Build()
   -- Blizzard's displays are only rebuilt when something they depend on changed (SPELLS_CHANGED fires often,
   -- and every rebuild creates new displays).
   local parts = { tostring(P:Get("classes.PALADIN.seal.enabled")), tostring(P:Get("classes.PALADIN.seal.threshold")),
-    tostring(P:Get("classes.PALADIN.seal.activeAlpha")),
+    tostring(P:Get("classes.PALADIN.seal.activeAlpha")), tostring(P:Get("classes.PALADIN.seal.activeScale")),
     tostring(P:Get("classes.PALADIN.divineShield.enabled")), tostring(size), tostring(P:Get("rowSpacing")),
     tostring(P:Get("swipe")) }
   for _, key in ipairs(SEAL_ORDER) do
@@ -299,7 +323,8 @@ function M:Build()
         if self.sealContainer then
           P.Auras.AddCountdownSlot(self.sealContainer, "procable_seal_" .. key, "HELPFUL|PLAYER", set, self.holder,
             size, window, P.SpellIcon(first) or 134400, YELLOW[1], YELLOW[2], YELLOW[3],
-            { iconAlpha = P:Get("classes.PALADIN.seal.activeAlpha") })
+            { iconAlpha = P:Get("classes.PALADIN.seal.activeAlpha"),
+              iconScale = P:Get("classes.PALADIN.seal.activeScale") })
         end
       end
     end
@@ -546,6 +571,7 @@ function M:Init()
   P:On("PLAYER_REGEN_ENABLED", function()
     CancelTimers()
     M:ReadSeal()
+    if P:Get("classes.PALADIN.seal.when") == "delay" then M:Linger() end
   end)
   -- New ranks or talents: rebuild (out of combat; P:BuildClass waits for the fight to end).
   P:On("SPELLS_CHANGED", function() P:BuildClass() end)
@@ -562,6 +588,7 @@ function M:OptionsPage(L)
     .. "is above 0), and in its last seconds a yellow countdown.", "GameFontDisableSmall")
   L:Choice("Track your seal", {
     { key = "combat", label = "In combat only" },
+    { key = "delay", label = "In combat, then a delay" },
     { key = "outside", label = "Outside rest areas" },
     { key = "off", label = "Off" },
   }, function()
@@ -574,10 +601,18 @@ function M:OptionsPage(L)
   end)
   L:Text("Outside rest areas: also out of combat, but not in cities, inns or at a campfire; always in combat.",
     "GameFontDisableSmall")
+  L:Slider("Delay after combat (seconds)", 5, 300, 5, function() return P:Get("classes.PALADIN.seal.delay") end,
+    function(v) P:Set("classes.PALADIN.seal.delay", v) end)
+  L:Text("In combat, then a delay: the seal stays this long after a fight; casting a seal or a new fight in that "
+    .. "time starts it again.", "GameFontDisableSmall")
   L:Slider("Active seal opacity", 0, 1, 0.05, function() return P:Get("classes.PALADIN.seal.activeAlpha") end,
     function(v) P:Set("classes.PALADIN.seal.activeAlpha", v); P:BuildClass() end)
   L:Text("Your seal's own icon while it's up (0 = not shown). Its last seconds' countdown is always at full opacity.",
     "GameFontDisableSmall")
+  L:Slider("Active seal size", 0.25, 1, 0.05, function() return P:Get("classes.PALADIN.seal.activeScale") end,
+    function(v) P:Set("classes.PALADIN.seal.activeScale", v); P:BuildClass() end)
+  L:Text("The same icon's size, centred in its place (1 = the full place). Its last seconds' countdown is always "
+    .. "full size.", "GameFontDisableSmall")
   L:Slider("Missing seal opacity", 0.1, 1, 0.05, function() return P:Get("classes.PALADIN.seal.missingAlpha") end,
     function(v)
       P:Set("classes.PALADIN.seal.missingAlpha", v)

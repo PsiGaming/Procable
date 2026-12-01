@@ -408,6 +408,8 @@ local function NewLayout(frame, refresh, x, y, width)
       function(color) P:Set(path .. ".color", color); P:BuildClass() end)
     self:Slider("Opacity", 0.1, 1, 0.05, function() return P:Get(path .. ".alpha") end,
       function(v) P:Set(path .. ".alpha", v); P:BuildClass() end)
+    self:Slider("Depleted opacity", 0, 1, 0.05, function() return P:Get(path .. ".trackAlpha") end,
+      function(v) P:Set(path .. ".trackAlpha", v); P:BuildClass() end)
   end
 
   function L:EndRow()

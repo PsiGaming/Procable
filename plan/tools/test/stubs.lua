@@ -53,6 +53,7 @@ function Obj.method(self, k, ...)
   if k == "SetText" then self.text = a[1]; return end
   if k == "GetText" then return self.text end
   if k == "SetTexture" then self.texture = a[1]; return end
+  if k == "SetVertexColor" then rawset(self, "vertex", a); return end
   if k == "GetStringHeight" then return 12 end
   -- An icon in a text renders bigger than stated (the game scales it with the font): 1.5 times here.
   if k == "GetStringWidth" then

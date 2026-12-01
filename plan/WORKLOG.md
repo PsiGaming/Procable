@@ -2,6 +2,18 @@
 
 What was done and released when. Newest first. The current design is in `DESIGN.md`; this file is history.
 
+## 2026-11-30: `0.1-test.20` published (major CC slots, seal size and delay, depleted opacity, areas at 80 %)
+
+**Released:** `v0.1-test.20` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release.
+
+- **"Depleted opacity"** for every arc (Power Word: Shield, Inner Fire, Sacrifice), beside its colour and opacity: the dark arc behind the colour where the arc has drained. Default 35 %, the earlier fixed value.
+- **Every area's default opacity is 80 %** (was 90 %). Only players who never changed an area's opacity see the change.
+- **Hard CC: three fixed slots** (primary, secondary, tertiary, right to left) so two different CCs on two enemies no longer cover each other. Each spell has a default slot (the author's primaries: Polymorph, Fear, Freezing Trap, Hammer of Justice, Entangling Roots, Psychic Scream), changeable per spell on the class page (one dropdown per spell: its slot or off, in place of the checkbox). Handing slots out as CCs land ("next free slot") was the author's first idea; it can't work: Procable can't tell in combat when a CC lands or ends. **Silence** moved to the soft CC (Slows) area. Soft CC keeps one slot. DESIGN.md §13.
+- **Paladin: "In combat, then a delay"** in "Track your seal" (the author): the seal shows in combat and stays after a fight for "Delay after combat" seconds (45 by default); a seal cast in that time or a new fight restarts the wait. `seal.lua` checks it.
+- **Paladin: "Active seal size"** (the author): the seal's own icon while it's up at 25-100 % of its place, centred (default 100 %); with "Active seal opacity" it can be small and faint. The countdown stays full size. `seal.lua` checks it. (The author confirmed test.18's seal dropdown and opacities work in game, 2026-11-30.)
+- **The CC areas are labelled "Major CC" and "Minor CC"** (the author; were "Crowd control" / "Slows"): layout boxes, Layout page, class page headings, README. Keys unchanged (`cc` / `slows`), so nothing saved is lost.
+- Tests: `cc.lua` prints each slot's spells and spot, and moves / turns off the primary spell from the class page's setting.
+
 ## 2026-11-30: `0.1-test.19` published (MageProcs and Huntard detection)
 
 **Released:** `v0.1-test.19` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release.

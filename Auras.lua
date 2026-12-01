@@ -280,10 +280,16 @@ function A.AddCountdownSlot(container, key, filter, idSet, holder, size, window,
         HideDefaultIcon(btn)
         pcall(btn.ClearAllPoints, btn)
         if opts.iconAlpha and opts.iconAlpha > 0 then
-          -- The aura's own icon the whole time it's up, at its own opacity (set here, while the button may still
-          -- be changed); the countdown, drawn over it in its last seconds, covers it at full opacity.
+          -- The aura's own icon the whole time it's up, at its own opacity and size (set here, while the button may
+          -- still be changed; smaller than the slot: centred in it); the countdown, drawn over it in its last
+          -- seconds, covers it at full opacity and size.
           local icon = btn:CreateTexture(nil, "ARTWORK")
-          icon:SetAllPoints(btn)
+          if opts.iconScale and opts.iconScale < 1 then
+            icon:SetSize(size * opts.iconScale, size * opts.iconScale)
+            icon:SetPoint("CENTER", btn, "CENTER", 0, 0)
+          else
+            icon:SetAllPoints(btn)
+          end
           icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
           icon:SetAlpha(opts.iconAlpha)
           pcall(btn.SetIcon, btn, icon)

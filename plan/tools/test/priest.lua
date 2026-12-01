@@ -40,7 +40,7 @@ local reminders, cc = {}, {}
 for _, s in ipairs(SLOTS) do
   local r = s.key:match("^procable_reminder_(%w+)$")
   if r then reminders[#reminders + 1] = r end
-  if s.key == "procable_cc_target" then for id in pairs(s.options.candidateFilters.includeSpellIDs) do cc[#cc + 1] = id end end
+  if s.key:match("^procable_cc_%d_target$") then for id in pairs(s.options.candidateFilters.includeSpellIDs) do cc[#cc + 1] = id end end
 end
 table.sort(cc)
 print("reminders:", table.concat(reminders, " "))

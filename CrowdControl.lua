@@ -6,12 +6,15 @@
 -- your pet. The game shows an icon while the CC is really there, counts its time down and drops it when it ends,
 -- breaks or never landed; Procable never guesses with timers. All the units' displays sit on top of each other in
 -- the area, so the same spell on several enemies looks like one icon.
--- Each unit's display is ONE icon at the area's primary spot (its right edge): a Blizzard aura slot, one button.
--- Not an aura group: the game makes 10 buttons for every group up front (Blizzard_CustomAuraContainer.lua,
--- AddAuraGroup: "Allocate a batch of frames up-front"), which made 420-840 buttons at login; ForeverAuras uses a
--- slot for any display that draws one aura, "cheaper to build and to re-read". With two CCs of one category on one
--- enemy the game shows one of them (rare). Two different CCs on two different enemies at the same time share the
--- primary spot, so one covers the other (rare: usually one CC per target).
+-- Each unit's display is ONE icon: a Blizzard aura slot, one button. Not an aura group: the game makes 10 buttons
+-- for every group up front (Blizzard_CustomAuraContainer.lua, AddAuraGroup: "Allocate a batch of frames
+-- up-front"), which made 420-840 buttons at login; ForeverAuras uses a slot for any display that draws one aura,
+-- "cheaper to build and to re-read". With two CCs of one display on one enemy the game shows one of them (rare).
+-- Hard CC has three fixed slots in its area, right to left (primary, secondary, tertiary): every spell belongs to
+-- one (its list's default, or the class page's choice), and each unit gets one display per slot in use, filtered
+-- to that slot's spells. Procable can't tell in combat when a CC lands or ends, so slots can't be handed out as
+-- CCs come; fixed slots keep two different CCs on two enemies apart, and the same CC on several enemies (or on the
+-- target and its own nameplate) stays one icon. Spells sharing a slot still cover each other. Soft CC has one slot.
 -- Efficiency (plan/DESIGN.md §2, guidelines 2 and 3):
 --   * a new CC spell (learned, a pet's, a setting) only changes the displays' spell lists in place
 --     (SetAuraSlotCandidateFilters); displays are made again only when their look changes (icon size, spacing,
@@ -39,22 +42,24 @@ P.CrowdControl = CC
 local NAMEPLATES = 40   -- the game's most
 local FIRST_PLATES = 15 -- nameplate displays made at login
 local STEP_PLATES = 5   -- made at a time after that
+local SLOTS = 3         -- hard CC's slots
+-- slot: the hard CC slot a spell uses unless the class page says otherwise (1 primary, rightmost).
 local LISTS = {
   PALADIN = {
     cc = {
-      { key = "hammerOfJustice", nameIDs = { 853, 5588, 5589, 10308 } },
-      { key = "repentance", nameIDs = { 20066 } },
-      { key = "turnUndead", nameIDs = { 2878, 5627, 10326 } },
+      { key = "hammerOfJustice", nameIDs = { 853, 5588, 5589, 10308 }, slot = 1 },
+      { key = "repentance", nameIDs = { 20066 }, slot = 2 },
+      { key = "turnUndead", nameIDs = { 2878, 5627, 10326 }, slot = 3 },
     },
     slows = {},
   },
   WARLOCK = {
     cc = {
-      { key = "fear", nameIDs = { 5782, 6213, 6215 } },
-      { key = "howlOfTerror", nameIDs = { 5484, 17928 } },
-      { key = "deathCoil", nameIDs = { 6789, 17925, 17926 } },
-      { key = "banish", nameIDs = { 710, 18647 } },
-      { key = "seduction", nameIDs = { 6358 }, pet = true },  -- the Succubus's: not in your spellbook
+      { key = "fear", nameIDs = { 5782, 6213, 6215 }, slot = 1 },
+      { key = "howlOfTerror", nameIDs = { 5484, 17928 }, slot = 2 },
+      { key = "deathCoil", nameIDs = { 6789, 17925, 17926 }, slot = 2 },
+      { key = "banish", nameIDs = { 710, 18647 }, slot = 3 },
+      { key = "seduction", nameIDs = { 6358 }, pet = true, slot = 3 },  -- the Succubus's: not in your spellbook
     },
     slows = {
       { key = "curseOfExhaustion", nameIDs = { 18223 } },
@@ -62,36 +67,36 @@ local LISTS = {
   },
   PRIEST = {
     cc = {
-      { key = "psychicScream", nameIDs = { 8122, 8124, 10888, 10890 } },
-      { key = "shackleUndead", nameIDs = { 9484, 9485, 10955 } },
-      { key = "mindControl", nameIDs = { 605, 10911, 10912 }, onCaster = true },
-      { key = "chastise", nameIDs = { 1277331, 1277332, 1277333, 1277334, 1277335 } },
-      { key = "confoundingFlash", nameIDs = { 1277455 } },
-      { key = "silence", nameIDs = { 15487 } },  -- Shadow talent, 5 s (Method's Forever Shadow talents page)
+      { key = "psychicScream", nameIDs = { 8122, 8124, 10888, 10890 }, slot = 1 },
+      { key = "shackleUndead", nameIDs = { 9484, 9485, 10955 }, slot = 2 },
+      { key = "mindControl", nameIDs = { 605, 10911, 10912 }, onCaster = true, slot = 2 },
+      { key = "chastise", nameIDs = { 1277331, 1277332, 1277333, 1277334, 1277335 }, slot = 3 },
+      { key = "confoundingFlash", nameIDs = { 1277455 }, slot = 3 },
     },
     slows = {
       { key = "mindFlay", nameIDs = { 15407, 17311, 17312, 17313, 17314, 18807 } },
+      { key = "silence", nameIDs = { 15487 } },  -- Shadow talent, 5 s (Method's Forever Shadow talents page)
     },
   },
   DRUID = {
     cc = {
-      { key = "hibernate", nameIDs = { 2637, 18657, 18658 } },
-      { key = "entanglingRoots", nameIDs = { 339, 1062, 5195, 5196, 9852, 9853 } },
-      { key = "bash", nameIDs = { 5211, 6798, 8983 } },
-      { key = "pounce", nameIDs = { 9005, 9823, 9827 } },
+      { key = "entanglingRoots", nameIDs = { 339, 1062, 5195, 5196, 9852, 9853 }, slot = 1 },
+      { key = "bash", nameIDs = { 5211, 6798, 8983 }, slot = 2 },
+      { key = "pounce", nameIDs = { 9005, 9823, 9827 }, slot = 2 },
+      { key = "hibernate", nameIDs = { 2637, 18657, 18658 }, slot = 3 },
     },
     slows = {},
   },
   HUNTER = {
     cc = {
       -- Freezing Trap's debuff has the trap's own name on Forever ("Freezing Trap", not "... Effect").
-      { key = "freezingTrap", nameIDs = { 3355, 14308, 14309, 1294353 } },
-      { key = "scareBeast", nameIDs = { 1513, 14326, 14327 } },
-      { key = "wyvernSting", nameIDs = { 24335, 26180, 1215753 } },
-      { key = "scatterShot", nameIDs = { 19503 } },
-      { key = "intimidation", nameIDs = { 24394 } },
-      { key = "counterattack", nameIDs = { 19306, 20909, 20910, 1242634 } },
-      { key = "entrapment", nameIDs = { 19185 } },
+      { key = "freezingTrap", nameIDs = { 3355, 14308, 14309, 1294353 }, slot = 1 },
+      { key = "scareBeast", nameIDs = { 1513, 14326, 14327 }, slot = 2 },
+      { key = "wyvernSting", nameIDs = { 24335, 26180, 1215753 }, slot = 2 },
+      { key = "scatterShot", nameIDs = { 19503 }, slot = 3 },
+      { key = "intimidation", nameIDs = { 24394 }, slot = 3 },
+      { key = "counterattack", nameIDs = { 19306, 20909, 20910, 1242634 }, slot = 3 },
+      { key = "entrapment", nameIDs = { 19185 }, slot = 3 },
     },
     slows = {
       { key = "concussiveShot", nameIDs = { 5116 } },
@@ -106,11 +111,11 @@ local LISTS = {
   MAGE = {
     cc = {
       -- 28271 / 28272 are the Turtle and Pig versions, also named "Polymorph" on Forever.
-      { key = "polymorph", nameIDs = { 118, 12824, 12825, 12826, 28271, 28272 } },
-      { key = "polymorphCow", nameIDs = { 28270 } },
-      { key = "frostNova", nameIDs = { 122, 865, 6131, 10230 } },
-      { key = "frostbite", nameIDs = { 12494 }, knownID = 11071 },
-      { key = "impact", nameIDs = { 12355 }, knownID = 11103 },
+      { key = "polymorph", nameIDs = { 118, 12824, 12825, 12826, 28271, 28272 }, slot = 1 },
+      { key = "polymorphCow", nameIDs = { 28270 }, slot = 1 },
+      { key = "frostNova", nameIDs = { 122, 865, 6131, 10230 }, slot = 2 },
+      { key = "frostbite", nameIDs = { 12494 }, knownID = 11071, slot = 2 },
+      { key = "impact", nameIDs = { 12355 }, knownID = 11103, slot = 3 },
     },
     slows = {
       { key = "frostbolt", nameIDs = { 116, 205, 837, 7322, 8406, 8407, 8408, 10179, 10180, 10181, 25304 } },
@@ -133,8 +138,16 @@ local function Setting(classFile, key)
   return value == nil or value == true
 end
 
--- The spells of one category the character can use, in priority order: { key, name, ids, onCaster }.
-local function Resolve(classFile, list)
+-- A hard CC spell's slot (1-3): the class page's choice, else the list's default. Soft CC has one slot.
+local function SlotOf(classFile, category, spell)
+  if category ~= "cc" then return 1 end
+  local slot = P:Get("classes." .. classFile .. ".cc." .. spell.key .. ".slot")
+  if type(slot) == "number" and slot >= 1 and slot <= SLOTS then return slot end
+  return spell.slot or 1
+end
+
+-- The spells of one category the character can use, in priority order: { key, name, ids, onCaster, slot }.
+local function Resolve(classFile, category, list)
   local out = {}
   for _, spell in ipairs(list or {}) do
     local name = P.Spells.Name(spell.nameIDs)
@@ -143,39 +156,49 @@ local function Resolve(classFile, list)
     if name and Setting(classFile, spell.key) and known then
       local ids = P.Spells.IDs(name, spell.nameIDs)
       if next(ids) then
-        out[#out + 1] = { key = spell.key, name = name, ids = ids, onCaster = spell.onCaster }
+        out[#out + 1] = { key = spell.key, name = name, ids = ids, onCaster = spell.onCaster,
+          slot = SlotOf(classFile, category, spell) }
       end
     end
   end
   return out
 end
 
--- One unit's display for one category: one icon (a Blizzard aura slot, one button) at the area's primary spot.
--- `which`: "enemy" (target, focus, nameplates: your debuffs) or "you" (your own aura, e.g. Mind Control's).
-local function AddUnit(category, which, unit)
+-- Where a display's spell IDs are kept in state.ids: per category, whose aura, and slot.
+local function IdsKey(category, which, slot)
+  return category .. ":" .. which .. ":" .. slot
+end
+
+-- One unit's display for one category and slot: one icon (a Blizzard aura slot, one button) at the slot's spot,
+-- counted from the area's right edge. `which`: "enemy" (target, focus, nameplates: your debuffs) or "you" (your
+-- own aura, e.g. Mind Control's).
+local function AddUnit(category, which, unit, slot)
   local area = P.areas[category]
-  local ids = state.ids[category .. ":" .. which]
+  local ids = state.ids[IdsKey(category, which, slot)]
   if not area or not ids then return nil end
   local size = P:Get("iconSize")
   local holder = CreateFrame("Frame", nil, area)
   holder:SetSize(size, size)
-  holder:SetPoint("TOPRIGHT", area, "TOPRIGHT", 0, 0)
+  holder:SetPoint("TOPRIGHT", area, "TOPRIGHT", -(slot - 1) * (size + P:Get("rowSpacing")), 0)
   local container = P.Auras.NewContainer(unit, holder)
   if not container then return nil end
-  local key = "procable_" .. category .. "_" .. unit
+  local key = "procable_" .. category .. "_" .. slot .. "_" .. unit
   local filter = which == "you" and "HELPFUL|PLAYER" or "HARMFUL|PLAYER"
   P.Auras.AddIconSlot(container, key, filter, ids, holder, size)
-  local entry = { unit = unit, holder = holder, container = container, category = category, key = key, which = which }
+  local entry = { unit = unit, holder = holder, container = container, category = category, key = key, which = which,
+    slot = slot }
   state.units[#state.units + 1] = entry
   byUnit[unit] = byUnit[unit] or {}
   table.insert(byUnit[unit], entry)
   return entry
 end
 
--- Every category's display for one unit (target, focus or a nameplate).
+-- Every category's and slot's display for one unit (target, focus or a nameplate).
 local function AddEnemyUnit(unit)
   for _, category in ipairs(CATEGORIES) do
-    if state.ids[category .. ":enemy"] then AddUnit(category, "enemy", unit) end
+    for slot = 1, SLOTS do
+      if state.ids[IdsKey(category, "enemy", slot)] then AddUnit(category, "enemy", unit, slot) end
+    end
   end
 end
 
@@ -214,9 +237,9 @@ function CC.Build()
   local size, spacing = P:Get("iconSize"), P:Get("rowSpacing")
   local ids, look = {}, { tostring(size), tostring(spacing), tostring(P:Get("swipe")) }
   for _, category in ipairs(CATEGORIES) do
-    for _, spell in ipairs(Resolve(classFile, lists[category])) do
+    for _, spell in ipairs(Resolve(classFile, category, lists[category])) do
       local which = spell.onCaster and "you" or "enemy"
-      local key = category .. ":" .. which
+      local key = IdsKey(category, which, spell.slot)
       ids[key] = ids[key] or {}
       for id in pairs(spell.ids) do ids[key][id] = true end
       P:Track(category, spell.key, spell.ids)
@@ -229,7 +252,7 @@ function CC.Build()
     -- Same displays: new spell lists, in place.
     state.ids = ids
     for _, entry in ipairs(state.units) do
-      local list = ids[entry.category .. ":" .. entry.which]
+      local list = ids[IdsKey(entry.category, entry.which, entry.slot)]
       local signature = P.Spells.Signature(list)
       if state.filters[entry] ~= signature then
         state.filters[entry] = signature
@@ -252,13 +275,17 @@ function CC.Build()
   if next(ids) then
     AddEnemyUnit("target")
     AddEnemyUnit("focus")
+    local enemy = false
     for _, category in ipairs(CATEGORIES) do
-      if ids[category .. ":you"] then AddUnit(category, "you", "player") end
+      for slot = 1, SLOTS do
+        if ids[IdsKey(category, "you", slot)] then AddUnit(category, "you", "player", slot) end
+        enemy = enemy or ids[IdsKey(category, "enemy", slot)] ~= nil
+      end
     end
-    if ids["cc:enemy"] or ids["slows:enemy"] then GrowPlates(plates, "build") end
+    if enemy then GrowPlates(plates, "build") end
   end
   for _, entry in ipairs(state.units) do
-    state.filters[entry] = P.Spells.Signature(ids[entry.category .. ":" .. entry.which])
+    state.filters[entry] = P.Spells.Signature(ids[IdsKey(entry.category, entry.which, entry.slot)])
   end
   CC.UpdateAll()
 end
@@ -325,21 +352,40 @@ P:On("PLAYER_ENTERING_WORLD", function()
   NameplateNotice()
 end)
 
--- The class page's part: one checkbox per spell, per category.
+local SLOT_CHOICES = {
+  { key = 1, label = "Primary slot" },
+  { key = 2, label = "Secondary slot" },
+  { key = 3, label = "Tertiary slot" },
+  { key = "off", label = "Off" },
+}
+
+-- The class page's part: hard CC, a dropdown per spell (its slot, or off); slows, a checkbox per spell.
 function CC.Options(L, classFile)
   local lists = LISTS[classFile]
   if not lists then return end
   for _, category in ipairs(CATEGORIES) do
     local list = lists[category]
     if list and #list > 0 then
-      L:Heading(category == "cc" and "Crowd control" or "Slows")
+      L:Heading(P.AREA_LABELS[category])
       for _, spell in ipairs(list) do
-        L:Check(spell.label or P.Spells.Name(spell.nameIDs) or spell.key, nil,
-          function() return Setting(classFile, spell.key) end,
-          function(on)
-            P:Set("classes." .. classFile .. ".cc." .. spell.key .. ".enabled", on)
-            P:BuildClass()
-          end)
+        local label = spell.label or P.Spells.Name(spell.nameIDs) or spell.key
+        local path = "classes." .. classFile .. ".cc." .. spell.key
+        if category == "cc" then
+          L:Choice(label, SLOT_CHOICES,
+            function() return Setting(classFile, spell.key) and SlotOf(classFile, category, spell) or "off" end,
+            function(choice)
+              P:Set(path .. ".enabled", choice ~= "off")
+              if choice ~= "off" then P:Set(path .. ".slot", choice) end
+              P:BuildClass()
+            end)
+        else
+          L:Check(label, nil,
+            function() return Setting(classFile, spell.key) end,
+            function(on)
+              P:Set(path .. ".enabled", on)
+              P:BuildClass()
+            end)
+        end
       end
     end
   end

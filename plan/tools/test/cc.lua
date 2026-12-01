@@ -4,16 +4,19 @@ local P = NS
 local function fire(event, ...) for _, f in ipairs(REGISTERED) do if rawget(f, "events")[event] then FIRE(f, "OnEvent", event, ...) end end end
 fire("ADDON_LOADED", "Procable"); fire("PLAYER_LOGIN"); fire("PLAYER_ENTERING_WORLD")
 
--- One group per unit and category ("procable_<category>_<unit>"), all the category's IDs in it.
+-- One display per unit, category and slot ("procable_<category>_<slot>_<unit>"), the slot's IDs in it; the slot's
+-- spot is its holder's offset from the area's right edge.
 local function entries(category)
   local units, spells, filters = {}, {}, {}
   for _, s in ipairs(SLOTS) do
-    local cat, unit = s.key:match("^procable_(%a+)_([%w]+)$")
+    local cat, slot, unit = s.key:match("^procable_(%a+)_(%d)_([%w]+)$")
     if cat == category then
       units[unit] = true
       local ids = {} for id in pairs(s.options.candidateFilters.includeSpellIDs) do ids[#ids+1] = id end table.sort(ids)
-      local key = unit == "player" and "player" or "enemy"
-      spells[key] = table.concat(ids, ",") .. " (" .. s.filter .. ", max " .. tostring(s.options.maxFrameCount) .. ")"
+      local key = (unit == "player" and "player" or "enemy") .. " slot " .. slot
+      local point = rawget(rawget(s.container, "parent"), "point")
+      spells[key] = table.concat(ids, ",") .. " (" .. s.filter .. ", max " .. tostring(s.options.maxFrameCount)
+        .. ", x " .. tostring(point and point[4]) .. ")"
       filters[unit] = s.filter
     end
   end
@@ -30,7 +33,7 @@ end
 -- the container of one unit in a category
 local function container(category, unit)
   for _, s in ipairs(SLOTS) do
-    if s.key == "procable_" .. category .. "_" .. unit then return s.container end
+    if s.key == "procable_" .. category .. "_1_" .. unit then return s.container end
   end
 end
 local c = container("cc", "nameplate3") or container("slows", "nameplate3")
@@ -65,8 +68,8 @@ for _, s in ipairs(SLOTS) do if s.key:find("^procable_" .. CLASS .. "_row_") the
 print("Concussive Shot still in the target row:", tostring(rowKeys.concussiveShot == true))
 SlashCmdList.PROCABLE("options")
 local heads = {}
-for _, f in ipairs(FRAMES) do if f.kind == "CreateFontString" and (f.text == "Crowd control" or f.text == "Slows") then heads[f.text] = (heads[f.text] or 0) + 1 end end
-print("options headings: Crowd control", heads["Crowd control"] or 0, "Slows", heads["Slows"] or 0)
+for _, f in ipairs(FRAMES) do if f.kind == "CreateFontString" and (f.text == "Major CC" or f.text == "Minor CC") then heads[f.text] = (heads[f.text] or 0) + 1 end end
+print("options headings: Major CC", heads["Major CC"] or 0, "Minor CC", heads["Minor CC"] or 0)
 
 -- Character key: first and last name; an entry from the old "First - <realm>" key moves over.
 print("character key:", P:CharacterKey(), "entry is this character's:", tostring(ProcableDB.characters[P:CharacterKey()] == P.char))
@@ -75,3 +78,30 @@ ProcableDB.characters[P:CharacterKey()] = nil
 LASTNAME = "Otherlast"
 P:CheckCharacterKey()
 print("after a key change:", P:CharacterKey(), "took over the old entry:", tostring(P.char.learned.spells and P.char.learned.spells.Fear and P.char.learned.spells.Fear[6215]), "old key left:", tostring(ProcableDB.characters["Tester - Testrealm"] ~= nil))
+
+-- Hard CC slots from the class page: the primary spell moved to the tertiary slot, then turned off.
+local PRIMARY = { PALADIN = "hammerOfJustice", WARLOCK = "fear", PRIEST = "psychicScream", DRUID = "entanglingRoots",
+  HUNTER = "freezingTrap", MAGE = "polymorph" }
+-- The target's hard CC displays made since SLOTS[from] (a rebuild makes them all again), with each one's spells.
+local function slotsOnTarget(from)
+  local found = {}
+  for i = from + 1, #SLOTS do
+    local s = SLOTS[i]
+    local slot = s.key:match("^procable_cc_(%d)_target$")
+    if slot then
+      local ids = {} for id in pairs(s.options.candidateFilters.includeSpellIDs) do ids[#ids + 1] = id end
+      table.sort(ids)
+      found[#found + 1] = slot .. "=" .. table.concat(ids, ",")
+    end
+  end
+  table.sort(found)
+  return #found > 0 and table.concat(found, " ") or "(not rebuilt)"
+end
+local path = "classes." .. CLASS .. ".cc." .. PRIMARY[CLASS]
+print("hard CC slots on target:", slotsOnTarget(0))
+local mark = #SLOTS
+P:Set(path .. ".slot", 3); P:BuildClass()
+print("primary spell set to tertiary: slots on target:", slotsOnTarget(mark))
+mark = #SLOTS
+P:Set(path .. ".enabled", false); P:BuildClass()
+print("primary spell off: slots on target:", slotsOnTarget(mark))

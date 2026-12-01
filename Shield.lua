@@ -140,7 +140,7 @@ function S.Build()
   MapForms()
   local name = P.Spells.Name(POWER_WORD_SHIELD, true)
   local ids = P.Spells.IDs(name, POWER_WORD_SHIELD)
-  local color, alpha = P:Get("shieldArc.color"), P:Get("shieldArc.alpha")
+  local color, alpha, trackAlpha = P:Get("shieldArc.color"), P:Get("shieldArc.alpha"), P:Get("shieldArc.trackAlpha")
   -- Right of you; on a Warlock the side opposite the Sacrifice arc (left by default, so this one right), right when
   -- Sacrifice's arc is off (2026-11-28, the author).
   local side = 1
@@ -148,13 +148,14 @@ function S.Build()
   if P.classFile == "WARLOCK" and module and module.SacrificeSide then side = -(module:SacrificeSide() or -1) end
   local possible = Possible() and name ~= nil and next(ids) ~= nil
   local signature = table.concat({ tostring(possible), tostring(side), table.concat(color, ","), tostring(alpha),
+    tostring(trackAlpha),
     tostring(P:Get("reticle.gap")), tostring(P:Get("reticle.height")), tostring(P:Get("reticle.width")),
     P.Spells.Signature(ids) }, ";")
   if signature ~= state.signature then
     state.signature = signature
     P.Reticle.Clear(state)
     if possible then
-      P.Reticle.AbsorbArc(state, "procable_shield_pws", side, ids, "HELPFUL", color, alpha)
+      P.Reticle.AbsorbArc(state, "procable_shield_pws", side, ids, "HELPFUL", color, alpha, trackAlpha)
       P:Track("reticle", "powerWordShield", ids)
     end
   end
