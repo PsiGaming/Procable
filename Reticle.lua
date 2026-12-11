@@ -1,5 +1,5 @@
 -- Procable: reticles. Arcs left and right of your character (the centre anchor) that drain as a buff runs down
--- (decided 2026-11-26: the "arc" look). The arc textures are Procable's own (Media/ReticleArc*.tga, drawn by
+-- (the "arc" look). The arc textures are Procable's own (Media/ReticleArc*.tga, drawn by
 -- plan/tools/make_arcs.py); each arc is a vertical status bar using that texture, so the game reveals it from the
 -- bottom up: full at the top, draining downwards.
 --
@@ -31,7 +31,7 @@ local TEXTURE = "Interface\\AddOns\\Procable\\Media\\ReticleArc"
 local absorbArcs = {}  -- every absorb arc: { state, holder, container, bar }
 
 -- An arc on `parent`, placed beside the centre anchor. side: -1 left, 1 right. color { r, g, b } and alpha: each
--- arc's own settings (2026-11-27, the author: colour and opacity per arc); trackAlpha: the opacity of the dark arc
+-- arc's own settings (colour and opacity per arc); trackAlpha: the opacity of the dark arc
 -- behind it, which shows where the arc has drained (its own setting, 0.35 by default). template: for a bar inside a
 -- clip.
 function R.MakeArc(parent, side, color, alpha, trackAlpha, template)

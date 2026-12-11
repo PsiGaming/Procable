@@ -47,7 +47,7 @@ local function Spellbook()
         if ok and type(item) == "table" and type(item.spellID) == "number" then
           -- Filed under the ID's own name, not the name the spellbook shows: an entry can show another spell than
           -- its ID (a form or talent replacing it), and the ID would then be tracked as the wrong spell (seen
-          -- 2026-11-27: Lacerate's icon showing for a Rip).
+          -- in game: Lacerate's icon showing for a Rip).
           local name = P.SpellName(item.spellID) or item.name
           if type(name) == "string" then
             book[name] = book[name] or {}
@@ -68,8 +68,7 @@ function S.Knows(name)
 end
 
 -- Your spec: the position (1-3) of the talent tree with the most points, or nil (none spent, or unreadable).
--- Trees by position: Forever's own order (the Paladin's in game, PsiLab 2026-11-23; every class's confirmed by the
--- author, 2026-11-27).
+-- Trees by position: Forever's own order (the Paladin's read in game by PsiLab, every class's confirmed in game).
 function S.SpecIndex()
   if not (C_ClassTalents and C_ClassTalents.GetActiveConfigID and C_Traits) then return nil end
   local configID = C_ClassTalents.GetActiveConfigID()

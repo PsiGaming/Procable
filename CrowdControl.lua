@@ -1,5 +1,5 @@
 -- Procable: crowd control you cast, in two areas of their own: "Crowd control" (what disables the target or holds
--- it in place) and "Slows" (decided 2026-11-27; plan/DESIGN.md §13).
+-- it in place) and "Slows" (plan/DESIGN.md §13).
 --
 -- How (modelled on MageProcs' Polymorph timer, ideas only): one Blizzard aura display per unit that can carry your
 -- CC: your target, your focus and every enemy nameplate. Each is filtered to your class's CC spells, cast by you or
@@ -28,7 +28,7 @@
 -- Enemy nameplates must be on for enemies you don't target (with them off the game has no nameplate units at all):
 -- Procable says so once per character and the General page has the switch; it never changes the setting itself.
 --
--- Spell IDs: Forever's own (the game client's tables via wago.tools, product wowf, 2026-11-27); the tracked IDs are
+-- Spell IDs: Forever's own (the game client's tables via wago.tools, product wowf); the tracked IDs are
 -- your spellbook's and these written ranks of the same name (others never get in: the display only shows your own
 -- auras). Mind Control is followed on the Priest's own aura (one of its effects is on the caster; the controlled
 -- enemy may count as friendly, where debuffs can't be matched). Subjugate Demon isn't tracked: all its effects are
@@ -105,8 +105,7 @@ local LISTS = {
       { key = "wingClip", nameIDs = { 2974, 14267, 14268 } },
     },
   },
-  -- Mage (2026-11-27; the module is incomplete, see Classes/Mage.lua). Polymorph is followed like Freezing Trap
-  -- (the author). Frost Nova and Frostbite are roots, so they sit with the crowd control like Entangling Roots.
+  -- Mage (the module is incomplete, see Classes/Mage.lua). Polymorph is followed like Freezing Trap. Frost Nova and Frostbite are roots, so they sit with the crowd control like Entangling Roots.
   -- Talent procs aren't spells in your spellbook: knownID is the talent (Forever has one ID per talent).
   MAGE = {
     cc = {

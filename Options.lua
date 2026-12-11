@@ -1,4 +1,4 @@
--- Procable: options, in the design the author chose for their addons (2026-11-26):
+-- Procable: options, in the shared options design of these addons:
 --   * A floating window (/pro, /pro settings, /pro options, the minimap button) in a look inspired by Leatrix Plus:
 --     a flat dark panel, categories on the left, the selected category's page on the right, a footer with the
 --     version and a Reload button. Standard Blizzard controls; sliders are Blizzard's with − and + buttons, and the
@@ -402,7 +402,7 @@ local function NewLayout(frame, refresh, x, y, width)
     return swatch
   end
 
-  -- An arc's colour and opacity, stored at <path>.color and <path>.alpha (2026-11-27: per arc).
+  -- An arc's colour and opacity, stored at <path>.color and <path>.alpha (per arc).
   function L:ArcLook(path)
     self:Color("Colour", function() return P:Get(path .. ".color") end,
       function(color) P:Set(path .. ".color", color); P:BuildClass() end)
@@ -526,8 +526,8 @@ pages[#pages + 1] = { title = "General", build = function(L)
     .. "In-combat reminders (Ice Barrier, Inner Fire, Shadowform) don't depend on this.",
     function() return P:Get("reminders.hideResting") end,
     function(on) P:Set("reminders.hideResting", on); P.Reminders.Update() end)
-  -- Enemy nameplates (decided 2026-11-27): crowd control on enemies you don't target can only be followed through
-  -- their nameplates, and the game has none while they're off (PsiLab, 2026-11-27). The game's own setting
+  -- Enemy nameplates: crowd control on enemies you don't target can only be followed through
+  -- their nameplates, and the game has none while they're off (PsiLab). The game's own setting
   -- (nameplateShowEnemies, a checkbox in Blizzard's Options too; there's no standard toggle switch), changed only
   -- when the player clicks: never silently (design guideline 4). In combat the change waits for the fight's end.
   L:Heading("Enemy nameplates")
@@ -544,7 +544,7 @@ pages[#pages + 1] = { title = "General", build = function(L)
     end)
   -- How far away enemies still get a nameplate (nameplateMaxDistance; Forever's default 45, up to 100 as in Threat
   -- Plates). It doesn't help with enemies off screen: the game has no nameplate for those at any distance (tested
-  -- 2026-11-27, knowledge/forever-vs-vanilla.md). Changed only when the player moves it; in combat after the fight.
+  -- in game). Changed only when the player moves it; in combat after the fight.
   L:Slider("Nameplate distance (yards)", 20, 100, 1,
     function() return tonumber(GetCVar and GetCVar("nameplateMaxDistance")) or 45 end,
     function(value)
@@ -630,9 +630,9 @@ end, build = function(L)
   end
 end }
 
--- Shared (2026-11-28, the author): what every class can have, in one place (Power Word: Shield on you, Shield.lua).
+-- Shared: what every class can have, in one place (Power Word: Shield on you, Shield.lua).
 pages[#pages + 1] = { title = "Shared", build = function(L)
-  -- Buff reminders (2026-11-28, the author): the rebuff countdown of long class buffs pulses in its last seconds.
+  -- Buff reminders: the rebuff countdown of long class buffs pulses in its last seconds.
   L:Heading("Buff reminders")
   L:Check("Pulse long buff reminders (over 4 minutes)", "In its last seconds, the rebuff countdown of a class buff "
     .. "that lasts over 4 minutes (Fortitude, Mark of the Wild, a blessing, Demon Armor, ...) fades in and out. "
@@ -674,7 +674,7 @@ pages[#pages + 1] = { title = "Reset", build = function(L)
   L:Text("Coming with the Cooldown Manager setup: undoing it here.", "GameFontDisableSmall")
 end }
 
--- Debug data (2026-11-27; its own page, last and set apart, 2026-11-28, the author): the companion addon
+-- Debug data (its own page, last and set apart): the companion addon
 -- Procable_Debug (same zip) collects data that helps improve Procable into its own saved file; loaded only while on.
 pages[#pages + 1] = { title = "Debug", separated = true, build = function(L)
   L:Heading("Debug data")

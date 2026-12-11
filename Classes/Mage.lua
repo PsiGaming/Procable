@@ -1,20 +1,20 @@
--- Procable: Mage. INCOMPLETE (started 2026-11-27): reminders and crowd control only, so far; no target row, procs or
+-- Procable: Mage. INCOMPLETE: reminders and crowd control only, so far; no target row, procs or
 -- arcs yet (planned: DESIGN.md §9).
 --
--- REMINDERS (P.Reminders), the author's list: Arcane Intellect missing (Arcane Brilliance counts), no armor on
+-- REMINDERS (P.Reminders): Arcane Intellect missing (Arcane Brilliance counts), no armor on
 -- (any of the three clears it; the icon is the last armor of yours seen on you, saved per character, Mage Armor
 -- before any; Frost Armor, Ice Armor and Mage Armor are Forever's three, 30 minutes), Ice Barrier missing (a Frost
 -- talent, so only Frost Mages have it; 60 s).
 -- CROWD CONTROL (CrowdControl.lua): Polymorph, Frost Nova, Frostbite, Impact; slows: Frostbolt, Cone of Cold,
 -- Chilled (Blizzard, with Improved Blizzard), Blast Wave.
--- IDs: the game client's tables (wago.tools, product wowf, 2026-11-27): every rank in the Mage's skill lines.
+-- IDs: the game client's tables (wago.tools, product wowf): every rank in the Mage's skill lines.
 
 local _, P = ...
 
--- In priority order (the Situational row, right to left; the author, 2026-11-28): Ice Barrier (Frost only: the
+-- In priority order (the Situational row, right to left): Ice Barrier (Frost only: the
 -- talent; others don't have it, so it's skipped), your armor, then Arcane Intellect.
 local REMINDERS = {
-  -- In combat only, never outside (the author, 2026-11-28: a 60 s buff); rest areas don't matter.
+  -- In combat only, never outside (a 60 s buff); rest areas don't matter.
   { key = "iceBarrier", nameIDs = { 11426, 13031, 13032, 13033 }, warn = 0, combat = true, short = true },
   { key = "armor", warn = 90, anyChoice = true, choices = {
     { key = "mageArmor", nameIDs = { 6117, 22782, 22783 } },

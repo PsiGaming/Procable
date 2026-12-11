@@ -76,7 +76,7 @@ local function IconMarkup(icon, size)
   return "|T" .. tostring(icon) .. ":" .. size .. ":" .. size .. ":0:0:64:64:5:59:5:59|t"
 end
 
--- An icon in a text doesn't render at its stated size: the game scales it with the font (2026-11-28: the seal's
+-- An icon in a text doesn't render at its stated size: the game scales it with the font (seen in game: the seal's
 -- countdown icon came out about 1.5 times the size of the "missing" icon beside it; ForeverAuras found the same in
 -- game and measures, SecretAuraSingle.lua's FitMarkup: the idea only, no code taken). So once per font size,
 -- out of combat, a plain hidden text of ours measures it: the stated size whose rendered width is closest to `size`.
@@ -245,8 +245,7 @@ end
 -- (an animation set up out of combat keeps playing in combat; MageProcs' Polymorph "Zzz" do the same on Forever).
 -- A.countdownParts[key] = { button, text }: for the debug companion (where the game really draws them).
 A.countdownParts = {}
--- The pulse's lowest opacity and half a pulse, in seconds (1 s: half the speed of test.08-12's 0.5 s, the author,
--- 2026-11-28: "works great", a bit slower).
+-- The pulse's lowest opacity and half a pulse, in seconds (1 s; 0.5 s was too fast).
 local PULSE_LOW, PULSE_TIME = 0.25, 1
 
 local function Pulse(region)
@@ -266,7 +265,7 @@ A.Pulse = Pulse  -- also for the Paladin's overlapping-aura warning
 -- opts.anchorTo = { region, point } (the Situational row, Reminders.lua): the game's button (one icon square, its
 -- text inside it) hangs by its top right corner from region's point (one of Procable's own frames) instead of
 -- covering the holder. Nothing of Procable's may hang from the button or its text: the game locks its display's
--- parts (2026-11-28, test.11: a frame hung from the text became "forbidden" in combat).
+-- parts (a frame hung from the text becomes "forbidden" in combat).
 -- opts.onAssigned (function): called when the game gives the display a new buff (yours or someone else's, also in
 -- combat): it plays an invisible animation of ours then (AddAuraAssignedAnimation).
 function A.AddCountdownSlot(container, key, filter, idSet, holder, size, window, icon, r, g, b, opts)

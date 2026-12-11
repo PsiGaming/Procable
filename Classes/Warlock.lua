@@ -1,15 +1,15 @@
 -- Procable: Warlock.
 --
--- TARGET AREA (P.Target), in the author's order (2026-11-26), one row that closes up: Curse of the Elements (any
+-- TARGET AREA (P.Target), in priority order, one row that closes up: Curse of the Elements (any
 -- Warlock's by default), then your Immolate, Corruption and Bane of Agony (Forever's name for Curse of Agony:
 -- ForeverAuras' changelog and Soul Shards Forever's macros). Siphon Life is available but off by default.
--- (Life Tap was in the author's list, but it leaves no buff on Forever (seen in game), so there is nothing to track.)
+-- (No Life Tap: it leaves no buff on Forever (seen in game), so there is nothing to track.)
 -- RETICLE (P.Reticle): the shield from your Voidwalker's Sacrifice, as an arc that drains as it absorbs; left of your
--- character by default, or right, or off (2026-11-28, the author); Power Word: Shield's arc takes the other side.
+-- character by default, or right, or off; Power Word: Shield's arc takes the other side.
 -- REMINDER (P.Reminders): Demon Armor missing (Demon Skin counts, and is what's asked for before Demon Armor).
--- Name IDs: Immolate 348, Corruption 172, Curse of Agony 980, Siphon Life 18265 are from the author's TellMeWhen Warlock
+-- Name IDs: Immolate 348, Corruption 172, Curse of Agony 980, Siphon Life 18265 are from a TellMeWhen Warlock
 -- profile (Forever IDs). Curse of the Elements: Forever's own IDs (see SPELLS). Demon Armor 706, Demon Skin 687/696
--- and Sacrifice 7812 seen on the author's Warlock (PsiLab, Procable's learned ranks, 2026-11-27); Sacrifice's other
+-- and Sacrifice 7812 seen in game (PsiLab, Procable's learned ranks); Sacrifice's other
 -- ranks 19438/19440/19441/19442/19443 are original Vanilla's, not yet confirmed for Forever.
 -- Still to add: Soul Shards.
 
@@ -17,16 +17,16 @@ local _, P = ...
 
 local SPELLS = {
   -- Every rank, because another Warlock's may be higher than yours. Forever's own IDs (not original Vanilla's
-  -- 1490/11721/11722, which Forever doesn't have: the option showed its internal key and it was never tracked,
-  -- 2026-11-27): 440892 in the author's Warlock's spellbook (PsiLab), ranks 2-4 from bindonforever.com.
+  -- 1490/11721/11722, which Forever doesn't have: with them the option showed its internal key and nothing was
+  -- tracked): 440892 seen in a Warlock's spellbook (PsiLab), ranks 2-4 from bindonforever.com.
   curseOfTheElements = { nameIDs = { 440892, 1311676, 1311677, 1311680 }, anyone = true },
   immolate = { nameIDs = { 348 } },
   corruption = { nameIDs = { 172 } },
   baneOfAgony = { nameIDs = { 980 } },
   siphonLife = { nameIDs = { 18265 }, enabled = false },
 }
--- One row that keeps its order and closes up, Curse of the Elements first (decided 2026-11-27: no fixed place
--- leaving a gap when it's not up).
+-- One row that keeps its order and closes up, Curse of the Elements first (no fixed place leaving a gap when it's
+-- not up).
 local LAYOUT = {
   row = { "curseOfTheElements", "immolate", "corruption", "baneOfAgony", "siphonLife" },
 }
@@ -37,7 +37,7 @@ local SACRIFICE = { 7812, 19438, 19440, 19441, 19442, 19443 }
 
 local DEMON_ARMOR, DEMON_SKIN = 706, 687
 local REMINDERS = {
-  -- warn: the rebuff warning's default, seconds before the buff ends (the author's choice: Demon Armor about 3 minutes).
+  -- warn: the rebuff warning's default, seconds before the buff ends (Demon Armor: about 3 minutes).
   { key = "demonArmor", nameIDs = { DEMON_ARMOR }, alsoNameIDs = { DEMON_SKIN }, warn = 180 },
   { key = "demonSkin", settingKey = "demonArmor", nameIDs = { DEMON_SKIN }, alsoNameIDs = { DEMON_ARMOR }, warn = 180,
     condition = function() return not P.Spells.Knows(P.SpellName(DEMON_ARMOR)) end },
@@ -80,7 +80,7 @@ function M:OptionsPage(L)
     .. "only, unless \"From others\" is on.", "GameFontDisableSmall")
   P.Target.Options(L, "WARLOCK", SPELLS, ORDER)
   L:Heading("Reticle")
-  -- Left or right, never both; neither ticked switches it off (2026-11-28, the author). Power Word: Shield's arc
+  -- Left or right, never both; neither ticked switches it off. Power Word: Shield's arc
   -- (Shared page) takes the other side.
   local sacrifice = P.SpellName(SACRIFICE[1]) or "Sacrifice"
   local tip = "Your Voidwalker's " .. sacrifice .. " shield as an arc beside your character that drains as it "

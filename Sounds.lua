@@ -5,7 +5,7 @@
 --   * Sounds other installed addons register with LibSharedMedia (TellMeWhen, ForeverAuras, ...): offered when
 --     LibSharedMedia is loaded; Procable doesn't ship LibSharedMedia or any of those files.
 --   * Pally Seal Cooldowns' own sounds, played from its folder when it is installed (they are its files; Procable
---     never ships them). Its "Glass ping" and "Double chime" are the author's seal sounds (their settings, 2026-11-26).
+--     never ships them). Its "Glass ping" and "Double chime" are offered for the seal.
 
 local _, P = ...
 
@@ -53,8 +53,8 @@ function P:SoundList()
   return list
 end
 
--- What "default" means for each kind of alert: the author's Pally Seal Cooldowns sounds when that addon is
--- installed, else a Blizzard sound.
+-- What "default" means for each kind of alert: a Pally Seal Cooldowns sound (Glass ping, Double chime) when that
+-- addon is installed, else a Blizzard sound.
 local DEFAULTS = {
   refresh = { "psc_glass", "readycheck" },
   missing = { "psc_doublechime", "raidwarning" },

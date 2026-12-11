@@ -1,5 +1,5 @@
--- Procable: missing-buff reminders, shared by every class (decided 2026-11-26): an important buff that isn't on
--- you shows as its icon alone (no border or background, decided 2026-11-27) in the situational area (Priest: Power Word: Fortitude; Warlock: Demon Armor
+-- Procable: missing-buff reminders, shared by every class: an important buff that isn't on
+-- you shows as its icon alone (no border or background) in the situational area (Priest: Power Word: Fortitude; Warlock: Demon Armor
 -- or Demon Skin; Druid: Mark of the Wild, and Thorns while in Bear Form).
 --
 -- How, also in combat (where the game hides your buffs from addons): every reminder is an item in the Situational
@@ -10,7 +10,7 @@
 -- spellbook, the written ranks, and every rank seen on you out of combat from any caster (P.Spells learns them;
 -- a new one rebuilds after the fight). A rank never seen and not written (another Druid's higher Thorns) shows the
 -- reminder although the buff is up, until Procable has seen it once out of combat.
--- Rebuff warning (decided 2026-11-26): before the buff runs out, from a set time before its end (per reminder,
+-- Rebuff warning: before the buff runs out, from a set time before its end (per reminder,
 -- seconds, 0 = off), the same slot shows its icon with a yellow countdown (Blizzard countdown slot, like the seal's:
 -- the game decides when, from the real buff, also in combat).
 -- Whether a slot shows at all is our own frame's opacity, which may change in combat: the reminder is on, you
@@ -78,10 +78,10 @@ local function Resolve(buff)
   return name, ids
 end
 
--- Choices (2026-11-27, the author): a reminder for one of several buffs (a Paladin's blessings, a Mage's armors),
+-- Choices: a reminder for one of several buffs (a Paladin's blessings, a Mage's armors),
 -- where the player's preference isn't known. The reminder shows the chosen one's icon: the last one of yours seen on
--- you (out of combat, saved per character: a blessing cast on someone else doesn't count, and a /reload keeps it;
--- 2026-11-28, after a Wisdom cast on a Mage made the reminder want Wisdom over the Might on you), or before any, the
+-- you (out of combat, saved per character: a blessing cast on someone else doesn't count, so a Wisdom cast on a
+-- Mage doesn't make the reminder want Wisdom over the Might on you; a /reload keeps it), or before any, the
 -- first in the list you know (Blessing of Kings). A new choice rebuilds the reminder (out of combat, where choices
 -- are learned).
 local function Learned()
@@ -111,7 +111,7 @@ local function DrawIcon(clip, holder, spellID)
   return icon
 end
 
--- THE SITUATIONAL ROW (2026-11-28, the author: "like the target line but opposite direction"): it starts at the
+-- THE SITUATIONAL ROW (like the target row, in the opposite direction): it starts at the
 -- area's right edge, next to your character, and grows left in priority order, collapsing: only what shows takes a
 -- place. First the class's own items (the Paladin's seal, then Divine Shield; the Druid's Frenzied Regeneration;
 -- R.SetOwnItems), then the reminders in their list's order. The game decides in combat whether a buff is up and
@@ -122,13 +122,13 @@ end
 --   * its rebuff countdown (the buff is up then): the game draws it in the item's countdown place, Procable's own
 --     frame (one slot) at the item's start; from the start of the buff's last seconds to its end the missing icon's
 --     square hangs left of it (so the place takes room), otherwise at the item's start (the place takes none; no
---     frame of no width, test.14). The game won't tell the layout when a buff's last seconds start, so Procable times it from the
---     buff's end time, read out of combat (2026-11-28, test.12; the author: a buff running out is a buff that's
+--     frame of no width). The game won't tell the layout when a buff's last seconds start, so Procable times it from the
+--     buff's end time, read out of combat (a buff running out is a buff that's
 --     there). The place closes at once when the game gives the countdown a new buff (yours or someone else's,
 --     R.Renewed), else after the fight. Nothing hangs from the game's countdown text: the game locks it, and in
 --     test.11 a frame hung from it became "forbidden" in combat;
 --   * a buff that shows while up (Divine Shield): P.Auras.AddRowIcon, a container the game sizes to its one icon;
---   * the seal: always its place in combat (the author: "always there, in front of anything else"), none out of
+--   * the seal: always its place in combat (always there, in front of anything else), none out of
 --     combat (nothing of it shows then).
 -- What Procable hides itself (combat-only reminders out of combat, rest areas, conditions, the seal out of combat)
 -- is taken out of the chain by re-hanging the next item (our own frames, R.Update; also in combat). Its opacity is a
@@ -205,8 +205,8 @@ BuildReminders = function()
   if new ~= signature then
     signature = new
     -- The previous build's displays go, also if the game won't hide one of them: each item's own plain frame (its
-    -- opacity) hides everything in it (2026-11-28, test.12: a rebuff countdown stayed on screen whatever the buff
-    -- did, most likely a previous build's display the game wouldn't hide; frames are no longer reused).
+    -- opacity) hides everything in it (otherwise a previous build's display the game won't hide, e.g. a rebuff
+    -- countdown, can stay on screen whatever the buff does; frames aren't reused).
     for _, item in ipairs(slots) do
       pcall(item.shown.SetAlpha, item.shown, 0)
       pcall(item.shown.Hide, item.shown)
@@ -222,8 +222,8 @@ BuildReminders = function()
     local margin = spacing / 2
     for _, d in ipairs(due) do
       -- shown: the item's opacity (what Procable hides itself), a plain frame over the area that nothing of the
-      -- game's hangs from, so it can always be changed in combat (2026-11-28, test.11: a frame hung from the game's
-      -- countdown text became "forbidden" in combat). Everything else of the item is inside it.
+      -- game's hangs from, so it can always be changed in combat (a frame hung from the game's
+      -- countdown text becomes "forbidden" in combat). Everything else of the item is inside it.
       local shown = CreateFrame("Frame", nil, area)
       shown:SetAllPoints(area)
       -- Frames anchored to the game's sized displays opt out of untrusted layout scripts (see AddMissingIcon).
@@ -232,7 +232,7 @@ BuildReminders = function()
       -- The countdown's place: always one slot (icon and gap) at the item's start. The missing icon's square hangs
       -- from the item's start while the place is closed and from the place's left edge while it's open (the buff's
       -- last seconds, R.Update). Never a frame of no width: the game gives such a frame, and everything hung from
-      -- it, no position at all, so nothing showed (2026-11-28, test.12/13: no missing icons unless a countdown ran).
+      -- it, no position at all, so nothing shows (no missing icons unless a countdown runs).
       local spot = CreateFrame("Frame", nil, shown, "DisableUntrustedLayoutScriptsTemplate")
       spot:SetSize(size + spacing, size)
       spot:SetPoint("TOPRIGHT", anchor, "TOPRIGHT", 0, 0)
@@ -250,7 +250,7 @@ BuildReminders = function()
       if d.warn > 0 then
         local warning = P.Auras.NewContainer("player", holder)
         if warning then
-          -- The last seconds pulse (2026-11-28, the author: class buffs lasting over 4 minutes; `short` reminders
+          -- The last seconds pulse (class buffs lasting over 4 minutes; `short` reminders
           -- such as Ice Barrier never do). Two of the game's countdowns in the countdown's place: the normal one
           -- down to the pulse's start, the pulsing one below; the game picks which shows from the real time left.
           -- A new buff given to them (yours or someone else's) closes the place at once (Renewed).
@@ -293,7 +293,7 @@ function R.SetOwnItems(items)
   R.Update()
 end
 
--- At a campfire (2026-11-28, the author: really at it, not just nearby): Forever's "Welcoming Campfire" buff
+-- At a campfire (really at it, not just nearby): Forever's "Welcoming Campfire" buff
 -- (1229739; 1289723 the crafting campfire's), "camp benefits after 60 sec spent sitting near the campfire", which
 -- the campfire gives within 20 yards (its area effect, radius index 9 = 20 yd; the game client's tables via
 -- wago.tools wowf). Not "Campfire Nearby" (1283391: 100 yards, "smoke ... from somewhere nearby"), nor the hour-long
@@ -500,7 +500,7 @@ function R.AtCampfire()
 end
 
 -- Called by a class module once, at login. `reserved`: how many slots at the start of the situational area the
--- class uses itself (default none: the reminders start in the first slot; decided 2026-11-27, no empty slot).
+-- class uses itself (default none: the reminders start in the first slot, no empty slot).
 function R.Register(class, reminders, reserved)
   classFile, list = class, reminders
   firstSlot = reserved or 0
@@ -534,7 +534,7 @@ function R.Register(class, reminders, reserved)
       end
     end
   end)
-  -- Campfires count as rest areas (2026-11-28, the author), and choices are learned from your buffs: both
+  -- Campfires count as rest areas, and choices are learned from your buffs: both
   -- readable out of combat only.
   P:OnUnit("UNIT_AURA", "player", function() R.Scan(false) end)
 end

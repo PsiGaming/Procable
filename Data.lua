@@ -10,23 +10,23 @@
 --
 -- Settings are read with P:Get("areas.target.x") and written with P:Set(path, value); P:Reset(path) removes the
 -- override, so the default applies again. Colours are "unset" (nil) by default: nil means "the class setup's own
--- colour" (decided 2026-11-26), and resetting a colour sets it back to nil.
+-- colour", and resetting a colour sets it back to nil.
 
 local _, P = ...
 
 local DB_VERSION = 1
 P.UNIVERSAL = "Universal"
 
--- Profile defaults. Area positions are offsets from the centre anchor, in screen units (2026-11-26:
--- rounded from the author's TellMeWhen profiles, to be fine-tuned in game).
+-- Profile defaults. Area positions are offsets from the centre anchor, in screen units (rounded
+-- from a TellMeWhen setup, to be fine-tuned in game).
 P.profileDefaults = {
   anchor = { x = 0, y = 0 },
   -- Every area at 80 % opacity by default.
   areas = {
     target = { x = 160, y = 80, scale = 1, alpha = 0.8 },       -- your debuffs on the target, top right
-    situational = { x = -100, y = -50, scale = 1.4, alpha = 0.8 }, -- seal, Divine Shield, always-up buffs, reminders, bottom left (decided 2026-11-27)
+    situational = { x = -100, y = -50, scale = 1.4, alpha = 0.8 }, -- seal, Divine Shield, always-up buffs, reminders, bottom left
     -- Your crowd control (bigger) and your slows (smaller, right below), mirroring the Target area on the left,
-    -- both growing left from their right edges, which line up (decided 2026-11-27; to tune in game). With 40 px
+    -- both growing left from their right edges, which line up (to tune in game). With 40 px
     -- icons: crowd control 128 x 40 at 1.2 (right edge -83, bottom 56), slows 128 x 40 at 0.8 (right edge -83,
     -- top 52).
     cc = { x = -160, y = 80, scale = 1.2, alpha = 0.8 },
@@ -35,7 +35,7 @@ P.profileDefaults = {
   iconSize = 40,
   rowSpacing = 4,
   closingUp = true,  -- rows close up when an aura ends; off: every spell keeps its own fixed slot
-  swipe = false,  -- the dark clock sweep over icons (decided 2026-11-26: never by default; the seconds stay)
+  swipe = false,  -- the dark clock sweep over icons (off by default; the seconds stay)
   reminders = { hideResting = true },  -- no missing-buff reminders in rest areas (cities, inns)
   classes = {
     PALADIN = {
@@ -46,25 +46,23 @@ P.profileDefaults = {
       seal = { enabled = true, when = "combat", missingAlpha = 1, activeAlpha = 0, activeScale = 1, delay = 45, threshold = 4, sound = true, refreshSound = "default",
         missingSound = "default" },
       divineShield = { enabled = true },
-      auraOverlap = { enabled = true },  -- same aura as another Paladin in your group (2026-11-28)
+      auraOverlap = { enabled = true },  -- same aura as another Paladin in your group
       -- When "no aura" shows: "combat" (in combat only) or "outside" (also out of combat, except in rest areas).
       reminders = { aura = { when = "combat" } },
     },
     -- Target spells (classes.<CLASS>.target.<key>) and reminders (classes.<CLASS>.reminders.<key>) default to on
     -- and "yours only" in code (Target.lua, Reminders.lua); a spell can default to "anyone's" (Curse of the Elements).
-    -- Thorns missing: in every form but caster by default (the author, 2026-11-28; was Bear Form only); per form on
-    -- the Druid page.
+    -- Thorns missing: in every form but caster by default; per form on the Druid page.
     DRUID = { frenziedRegeneration = { enabled = true },
       reminders = { thorns = { forms = { bear = true, cat = true, moonkin = true } } } },
-    -- Inner Fire's charges (the author's count: 20, unconfirmed for Forever) on the left arc, orange-yellow (the
-    -- author's choice, 2026-11-27). Power Word: Shield is every class's (shieldArc below, Shield.lua).
+    -- Inner Fire's charges (20, unconfirmed for Forever) on the left arc, orange-yellow. Power Word: Shield is every class's (shieldArc below, Shield.lua).
     PRIEST = { innerFireReticle = { enabled = true, maxCharges = 20, color = { 1, 0.65, 0.15 }, alpha = 0.95,
       trackAlpha = 0.35 },
       -- Inner Fire's reminder: when = "combat" (in combat and 10 s after) or "outside" (also out of combat, not in
       -- rest areas); in dungeons and raids, when dungeonRules is on, dungeonWhen decides instead: "out" (out of
       -- combat only: a healer's mana goes to heals mid-pull), "combat" or "always".
       reminders = { innerFire = { when = "combat", dungeonRules = true, dungeonWhen = "out" } } },
-    -- side: "left" or "right" (2026-11-28, the author: Sacrifice left by default; Power Word: Shield takes the other).
+    -- side: "left" or "right" (Sacrifice left by default; Power Word: Shield takes the other).
     -- withCompanion: Procable runs even while the class's companion addon (MageProcs, Huntard) is loaded.
     MAGE = { withCompanion = false },
     HUNTER = { withCompanion = false },
@@ -72,20 +70,20 @@ P.profileDefaults = {
       trackAlpha = 0.35 } },
   },
   -- The reticle arcs beside the character (P.Reticle): distance from the centre anchor, size. Each arc has its own
-  -- colour and opacity (2026-11-27).
+  -- colour and opacity.
   reticle = { gap = 110, height = 200, width = 50 },
-  -- Power Word: Shield on you, every class (Shield.lua): on by default, light yellow (the author's choices,
-  -- 2026-11-27); each class page can follow this, always / never show it, or pick specs and forms.
+  -- Power Word: Shield on you, every class (Shield.lua): on by default, light yellow;
+  -- each class page can follow this, always / never show it, or pick specs and forms.
   -- trackAlpha (every arc): the opacity of the dark arc behind the colour, where the arc has drained.
   shieldArc = { enabled = true, color = { 1, 0.95, 0.6 }, alpha = 0.95, trackAlpha = 0.35 },
-  -- The rebuff countdown of long class buffs (over 4 minutes) pulses in its last seconds (the author, 2026-11-28:
-  -- on, 25 s; Shared page, 5-60 s).
+  -- The rebuff countdown of long class buffs (over 4 minutes) pulses in its last seconds (on,
+  -- 25 s by default; Shared page, 5-60 s).
   reminderPulse = { enabled = true, seconds = 25 },
 }
 
 P.globalDefaults = {
   minimap = { hide = false, angle = 225 },
-  sliderMouseWheel = false,  -- decided 2026-11-26: off by default, so scrolling over a slider never changes it
+  sliderMouseWheel = false,  -- off by default, so scrolling over a slider never changes it
   locked = true,
   grid = { show = true, size = 16, snap = true },
   optionsWindow = {},  -- width, height: the options window's last size (unset: its default)
@@ -125,7 +123,7 @@ end
 
 -- A character's key: first and last name ("First Last"). Forever characters have both, and UnitFullName / UnitName
 -- return them as two values (not name and realm); there's no real realm name, only one megaserver per ruleset
--- (knowledge, 2026-11-27). Older Procable versions keyed "First - <realm name>", which on Forever came out as
+-- (tested in game). Older Procable versions keyed "First - <realm name>", which on Forever came out as
 -- "First - " (the realm name was still empty while the addon loaded), so two characters with the same first name
 -- shared one entry; P:CheckCharacterKey moves such an entry to the new key.
 function P:CharacterKey()

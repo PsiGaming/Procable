@@ -1,8 +1,8 @@
 -- Procable: the target area, shared by every class. A class gives its spells and a layout:
 --   row    its spells in the class's order: a row that keeps that order and closes up when one ends (the "Rows
 --          close up" setting, on by default; off: every spell keeps its own fixed slot). No special places: every
---          class's target spells are one row (decided 2026-11-27: fixed places left gaps).
--- Every spell is yours only unless its "anyone's" setting is on (decided 2026-11-26: own by default; Curse of the
+--          class's target spells are one row (fixed places leave gaps).
+-- Every spell is yours only unless its "anyone's" setting is on (own by default; Curse of the
 -- Elements on by default). Per-spell settings: classes.<CLASS>.target.<key>.enabled / .anyone.
 
 local _, P = ...
@@ -23,7 +23,7 @@ end
 --                     (a Paladin's Judgement debuffs) and whose names no other class uses
 --   knownID = id      only while you know that spell (a passive talent whose debuff isn't in your spellbook:
 --                     Shadow Weaving). Passive talents aren't in the spellbook, but the game says they're known
---                     (PsiLab 2026-11-27: Vengeance, IsSpellKnownOrInSpellBook true, IsSpellInSpellBook false)
+--                     (PsiLab: Vengeance, IsSpellKnownOrInSpellBook true, IsSpellInSpellBook false)
 local function Resolve(classFile, spells)
   local out = {}
   for key, spell in pairs(spells) do

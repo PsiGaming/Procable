@@ -36,7 +36,7 @@
 --   absorbSetup  when a shield arc's display is made: which arc, and whether the game's heal prediction calculator
 --            exists
 -- It never records your character's name; only a profile you copied for one character carries that name (the file
--- stays on your computer; send it to the author yourself).
+-- stays on your computer; send it to Procable's developer yourself).
 
 local ADDON = ...
 local P = _G.Procable
@@ -190,7 +190,7 @@ local function Sink(kind, data)
     local last = lastUnit[data.unit]
     lastUnit[data.unit] = state
     if state == last or (last == nil and state == "gone") then return end
-    -- Nameplates coming and going out of combat tell nothing (half of the 2026-11-28 file's unit entries).
+    -- Nameplates coming and going out of combat tell nothing (and were half of a file's unit entries).
     if not InCombatLockdown() and type(data.unit) == "string" and data.unit:find("^nameplate") then return end
     data.refresh = nil
   elseif kind == "build" then

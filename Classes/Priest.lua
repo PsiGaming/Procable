@@ -3,8 +3,8 @@
 -- TARGET AREA (P.Target): a row of your Shadow Word: Pain, Devouring Plague, Vampiric Embrace, Shadow Weaving (its
 -- stacks) and Holy Fire (its burn) that keeps its order and closes up. Yours only, unless a spell's "anyone's"
 -- setting is on.
--- RETICLE (P.Reticle, 2026-11-26): left arc Inner Fire's charges (20: the author's count, and Forever's tables'
--- ProcCharges for every rank, wago.tools wowf 2026-11-28; a setting), drained by the game itself (Blizzard's stack bar); its colour and opacity are settings. Right arc:
+-- RETICLE (P.Reticle): left arc Inner Fire's charges (20: Forever's tables' ProcCharges for every rank, wago.tools
+-- wowf; a setting), drained by the game itself (Blizzard's stack bar); its colour and opacity are settings. Right arc:
 -- Power Word: Shield, every class's now (Shield.lua).
 -- REMINDERS (P.Reminders): Power Word: Fortitude missing (Prayer of Fortitude counts), Inner Fire missing,
 -- Shadowform missing (Shadow), Divine Spirit missing (Prayer of Spirit counts), each only if you know the spell.
@@ -17,8 +17,7 @@
 
 local _, P = ...
 
--- Which spells and their order (2026-11-27): Method's Forever Shadow Priest guide (rotation and talents pages,
--- updated 2026-11-26: keep Shadow Word: Pain and Devouring Plague up, Vampiric Embrace when its healing matters;
+-- Which spells and their order: Method's Forever Shadow Priest guide (rotation and talents pages: keep Shadow Word: Pain and Devouring Plague up, Vampiric Embrace when its healing matters;
 -- Shadow Weaving now only boosts your own damage) and Holy Fire for Holy / Discipline (Method's Holy guide names no
 -- damage spells). IDs and effects from the game client's tables (wago.tools, product wowf): every one puts its
 -- debuff on the target (Apply Aura, enemy target). Shadow Word: Death on Forever is damage only (no aura): nothing to
@@ -35,7 +34,7 @@ local ORDER = { "shadowWordPain", "devouringPlague", "vampiricEmbrace", "shadowW
 local LAYOUT = { row = ORDER }
 
 local INNER_FIRE = { 588 }
--- In priority order (the Situational row, right to left; the author, 2026-11-28): Fortitude, Inner Fire, Divine
+-- In priority order (the Situational row, right to left): Fortitude, Inner Fire, Divine
 -- Spirit, then Shadowform (casting Divine Spirit may take you out of Shadowform).
 local REMINDERS = {
   -- warn: the rebuff warning's default, seconds before the buff ends.
@@ -57,7 +56,7 @@ local REMINDERS = {
 }
 local M = {}
 
--- Power Word: Shield's arc is every class's now (Shield.lua, 2026-11-27); the Priest keeps Inner Fire's.
+-- Power Word: Shield's arc is every class's (Shield.lua); the Priest keeps Inner Fire's.
 function M:BuildReticle()
   local fireName = P.Spells.Name(INNER_FIRE)
   local fireIDs = P.Spells.IDs(fireName)

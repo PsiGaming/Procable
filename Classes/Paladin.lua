@@ -1,6 +1,6 @@
 -- Procable: Paladin.
 --
--- SEAL (the author's setup, 2026-11-26, plan/BRIEF.md "Seal widget"):
+-- SEAL (plan/BRIEF.md "Seal widget"):
 --   * when it shows (a setting): in combat only (the default; out of combat nothing shows), or outside rest areas
 --     (also out of combat, but not in cities, inns or at a campfire), or off;
 --   * no seal up: one generic seal icon in black and white, the same for every spec (Pally Seal Cooldowns'
@@ -15,14 +15,14 @@
 -- The sounds can't come from the display (its state is hidden from addons), so they are timed from your own seal
 -- casts, which stay visible in combat: a seal cast starts one timer (no polling); out of combat the seal is read
 -- directly. So after a seal is clicked off or dispelled in combat there's no "missing" sound, and the "about to
--- run out" sound may still play for it (the same limit as Pally Seal Cooldowns: its notes, 2026-10-12, found
+-- run out" sound may still play for it (the same limit as Pally Seal Cooldowns: its notes found
 -- UNIT_AURA's removed-aura IDs hidden and the combat log unavailable in combat).
 -- Judgement does NOT end the seal on Forever: the seal lasts its full 30 seconds unless another seal replaces it
--- (tested in game, 2026-11-26; knowledge/forever-vs-vanilla.md). Pally Seal Cooldowns ignores Judgement too. Seal of
+-- (tested in game). Pally Seal Cooldowns ignores Judgement too. Seal of
 -- Command's damage effect (spell 20424) has the seal's name but isn't a new seal (Pally Seal Cooldowns'
 -- PallySealCooldowns.lua says the same and skips it), so it doesn't restart the timer.
 --
--- DIVINE SHIELD: Divine Shield and Divine Protection (every rank; IDs from the author's TellMeWhen Paladin profile
+-- DIVINE SHIELD: Divine Shield and Divine Protection (every rank; IDs from a TellMeWhen Paladin profile
 -- and, for Divine Protection, Forever's tables)
 -- shown in the situational area (its second slot, after the seal) while up.
 --
@@ -37,13 +37,12 @@ local SEALS = {  -- key -> one ID of the seal (any rank), to get its name
 }
 local SEAL_ORDER = { "command", "righteousness", "fury", "wisdom", "light", "crusader", "justice" }
 local COMMAND_DAMAGE = 20424  -- Seal of Command's damage effect: same name, not a seal cast
--- Divine Shield 642 / 659 / 1020 / 13874 and Divine Protection 498 / 5573 (Forever's tables, 2026-11-28: the
--- TellMeWhen list had only Divine Shield's IDs, so Divine Protection never showed).
+-- Divine Shield 642 / 659 / 1020 / 13874 and Divine Protection 498 / 5573 (Forever's tables: the
+-- TellMeWhen list has only Divine Shield's IDs, so Divine Protection wouldn't show).
 local DIVINE_SHIELD = { 642, 659, 1020, 13874, 498, 5573 }
 
 -- TARGET AREA (P.Target): what your judged seal leaves on the target, a row that closes up like every class's,
--- the Crusader's first (decided 2026-11-26: "seals applied to target, the main one being Seal of the Crusader";
--- 2026-11-27: a normal row, no special place). In original Vanilla judging a
+-- the Crusader's first (the main one; a normal row, no special place). In original Vanilla judging a
 -- seal puts a "Judgement of ..." debuff on the target, with IDs of its own (not spells in your spellbook), so
 -- their written ranks count (listIDs). IDs: original Vanilla's, not yet confirmed for Forever.
 local JUDGEMENTS = {
@@ -56,7 +55,7 @@ local JUDGEMENT_LAYOUT = {
   row = { "judgementOfTheCrusader", "judgementOfLight", "judgementOfWisdom", "judgementOfJustice" },
 }
 local JUDGEMENT_ORDER = { "judgementOfTheCrusader", "judgementOfLight", "judgementOfWisdom", "judgementOfJustice" }
--- Forever's auras (the game client's tables, wago.tools wowf), in the author's priority order (2026-11-28): the
+-- Forever's auras (the game client's tables, wago.tools wowf), in priority order: the
 -- suggestion when none of yours is on, and the alternative when yours overlaps another Paladin's in your group.
 local AURAS = {
   { key = "devotion", nameIDs = { 465, 643, 1032, 10290, 10291, 10292, 10293 } },
@@ -72,8 +71,8 @@ for _, aura in ipairs(AURAS) do
 end
 local M = { state = {} }  -- the module (the reminders' suggest() needs it already)
 
--- REMINDER (P.Reminders, 2026-11-27, the author): no blessing on you. Any blessing on you clears it, from anyone
--- (anyChoice; 2026-11-28: it wanted Wisdom while Might was up). Every Paladin prefers another, so its icon is the
+-- REMINDER (P.Reminders): no blessing on you. Any blessing on you clears it, from anyone
+-- (anyChoice; otherwise it would want Wisdom while Might is up). Every Paladin prefers another, so its icon is the
 -- last blessing of yours seen on you (the Greater one counts; saved per character), Blessing of Kings before any.
 -- Forever's long blessings (the game client's tables, wago.tools wowf): Kings, Might, Wisdom and their Greater
 -- versions, 60 minutes; Salvation, Light and Sanctuary don't exist on Forever. IDs: every rank of each.
@@ -83,7 +82,7 @@ local REMINDERS = {
     { key = "might", nameIDs = { 19740, 19834, 19835, 19836, 19837, 19838, 25291 }, alsoNameIDs = { 25782, 25916 } },
     { key = "wisdom", nameIDs = { 19742, 19850, 19852, 19853, 19854, 25290 }, alsoNameIDs = { 25894, 25918 } },
   } },
-  -- No aura of yours on (the author, 2026-11-28): in combat only; any of your auras clears it (anyChoice; another
+  -- No aura of yours on: in combat only; any of your auras clears it (anyChoice; another
   -- Paladin's on you doesn't, ownOnly); the icon is the first aura in AURAS' order you know that no other Paladin in
   -- your group runs (M:SuggestedAura), so Devotion when nobody runs one. Auras don't end, so no countdown.
   -- When it shows is a setting: in combat only (the default), or also out of combat except in rest areas.
@@ -342,8 +341,7 @@ function M:Build()
   end
 
   -- Divine Shield and Divine Protection: the Situational row's second item (after the seal) while up, taking no
-  -- place otherwise (the author's choice, 2026-11-27: the Alerts area is gone; 2026-11-28: next after the seal in
-  -- priority, and the row closes up).
+  -- place otherwise (next after the seal in priority, and the row closes up).
   P.Auras.Clear(self.shieldContainer)
   self.shieldContainer = nil
   if P:Get("classes.PALADIN.divineShield.enabled") then
@@ -383,7 +381,7 @@ function M:RowItems()
 end
 
 ---------------------------------------------------------------------------
--- Auras in a group (2026-11-28, the author): don't run the same aura as another Paladin
+-- Auras in a group: don't run the same aura as another Paladin
 ---------------------------------------------------------------------------
 -- Only your own overlap counts: two other Paladins on the same aura is theirs to sort out. Read out of combat only
 -- (in combat Forever hides every aura's data, its source too); the last answer stays through the fight. Who runs what:
@@ -481,9 +479,9 @@ end
 -- while your aura is up): the suggested aura's icon, pulsing, "switch" below. Our own frame: shows in and out of
 -- combat (its opacity), out of combat not in rest areas when the reminders hide there.
 -- It hangs on the aura reminder's square, one of the Situational row's frames that hang from the game's sized
--- displays, so it needs the same template as they do (2026-11-28, test.11-14: without it the game refused the
--- anchor, "Anchoring disallowed ... UntrustedLayoutScriptExecution", and the error stopped the Paladin's build
--- before the seal and Divine Shield were made). Its opacity is a plain frame above it (as each row item's `shown`),
+-- displays, so it needs the same template as they do (without it the game refuses the
+-- anchor, "Anchoring disallowed ... UntrustedLayoutScriptExecution", and the error stops the Paladin's build
+-- before the seal and Divine Shield are made). Its opacity is a plain frame above it (as each row item's `shown`),
 -- so showing and hiding it never touches a frame hung from the game's displays.
 function M:BuildOverlap()
   local area = P.areas.situational
@@ -632,7 +630,7 @@ function M:OptionsPage(L)
     .. "\"From others\" is on.", "GameFontDisableSmall")
   P.Target.Options(L, "PALADIN", JUDGEMENTS, JUDGEMENT_ORDER)
   L:Heading("Situational")
-  -- One label for both (the author, 2026-11-28: like "Demon Armor missing", which counts Demon Skin too).
+  -- One label for both (like "Demon Armor missing", which counts Demon Skin too).
   L:Check(P.SpellName(642) or "Divine Shield", "Shown in the situational area, next to the seal, while it's up "
     .. "(" .. (P.SpellName(498) or "Divine Protection") .. " too).",
     function() return P:Get("classes.PALADIN.divineShield.enabled") end,

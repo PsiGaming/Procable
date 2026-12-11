@@ -1,15 +1,15 @@
 -- Procable: Druid.
 --
--- TARGET AREA (P.Target), in the author's order: one row that keeps its order and closes up (decided 2026-11-27: no
+-- TARGET AREA (P.Target), in priority order: one row that keeps its order and closes up (no
 -- fixed places leaving gaps): Faerie Fire (anyone's by default like Curse of the Elements; Forever has no Faerie
--- Fire (Feral), per the author), Demoralizing Roar or a Warrior's Demoralizing Shout ("a very important debuff",
--- higher priority than Lacerate, decided 2026-11-27; one square, see SPELLS), Lacerate, Rip (when both are up, both show),
+-- Fire (Feral)), Demoralizing Roar or a Warrior's Demoralizing Shout (a very important debuff,
+-- higher priority than Lacerate; one square, see SPELLS), Lacerate, Rip (when both are up, both show),
 -- Rake, Moonfire, Insect Swarm.
 -- Faerie Fire and a Warrior's Sunder Armor: in original Vanilla they stack (different effects), so Faerie Fire is
 -- tracked on its own; not confirmed for Forever.
 -- SITUATIONAL AREA: Frenzied Regeneration while it's up. REMINDERS (P.Reminders): Mark of the Wild missing (Gift of
--- the Wild counts), Thorns missing while in Bear Form (per the author: Bear is form 1).
--- Name IDs: the Lacerate list, Rip 1079 and Frenzied Regeneration 22842 are from the author's TellMeWhen Druid profile
+-- the Wild counts), Thorns missing while in Bear Form (Bear is form 1).
+-- Name IDs: the Lacerate list, Rip 1079 and Frenzied Regeneration 22842 are from a TellMeWhen Druid profile
 -- (Forever IDs); a Warrior's Lacerate in that list never gets in, because your own spells' IDs come only from your
 -- spellbook and your own casts (P.Spells). Faerie Fire 770/778/9749/9907, Rake 1822, Moonfire 8921, Insect Swarm
 -- 5570, Demoralizing Roar 99, Mark of the Wild 1126, Gift of the Wild 21849, Thorns 467 are original Vanilla's, not
@@ -43,9 +43,9 @@ local ORDER = { "faerieFire", "demoralizingRoar", "demoralizingShout", "lacerate
 local FRENZIED_REGENERATION = { 22842 }
 local THORNS_FORMS = "classes.DRUID.reminders.thorns.forms."
 local REMINDERS = {
-  -- warn: the rebuff warning's default, seconds before the buff ends (the author's choice: Thorns about 1.5 minutes).
+  -- warn: the rebuff warning's default, seconds before the buff ends (Thorns: about 1.5 minutes).
   { key = "markOfTheWild", nameIDs = { 1126 }, alsoNameIDs = { 21849 }, warn = 180 },
-  -- Thorns in the forms you tick (2026-11-28, the author; Bear, Cat and Moonkin by default, Data.lua): the same forms as
+  -- Thorns in the forms you tick (Bear, Cat and Moonkin by default, Data.lua): the same forms as
   -- the shield's (P.Shield: no form, Bear, Cat, Moonkin; Travel / Aquatic keep the form before them).
   { key = "thorns", nameIDs = { 467 }, warn = 90, condition = function()
     local form = P.Shield.CurrentForm()

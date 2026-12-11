@@ -1,5 +1,5 @@
--- Procable: the layout. One centre anchor, starting at dead centre and locked; every area is an offset from it
--- (decided 2026-11-26). Unlocked (/pro unlock or the options), the anchor and the areas show a coloured box and can
+-- Procable: the layout. One centre anchor, starting at dead centre and locked; every area is an offset from it.
+-- Unlocked (/pro unlock or the options), the anchor and the areas show a coloured box and can
 -- be dragged; with the grid on they snap to it. Positions can also be typed in or set with sliders in the options,
 -- and every area has "reset position". Nothing moves in combat: unlocking waits, and a fight locks the layout.
 --
@@ -8,7 +8,7 @@
 
 local _, P = ...
 
--- No Alerts area any more (2026-11-27, the author: its one use, Divine Shield, belongs in Situational).
+-- No Alerts area: its one use, Divine Shield, belongs in Situational.
 local AREA_KEYS = { "target", "situational", "cc", "slows" }
 P.AREA_KEYS = AREA_KEYS
 P.AREA_LABELS = { target = "Target", situational = "Situational", cc = "Major CC", slows = "Minor CC" }
@@ -21,11 +21,10 @@ P.areas = {}
 -- Anchor and areas
 ---------------------------------------------------------------------------
 
--- The Situational area holds every slot the class uses (2026-11-28, the author: reminders and their rebuff
--- countdowns all belong in it; a Paladin's fourth slot and a Priest's fourth reminder sat outside the three-slot
--- box, at the middle of the screen). It's as wide as its slots (at least three) and grows LEFT from its right edge,
+-- The Situational area holds every slot the class uses (reminders and their rebuff countdowns all belong in it;
+-- a fixed three-slot box would leave a fourth slot outside it, at the middle of the screen). It's as wide as its slots (at least three) and grows LEFT from its right edge,
 -- so the edge next to your character stays put. Its stored position is still the centre of the three-slot box.
--- Slots fill it right to left (2026-11-28, the author): the slot nearest your character is the class's most
+-- Slots fill it right to left: the slot nearest your character is the class's most
 -- important one (the Paladin's seal, always there; then Divine Shield; the Druid's Frenzied Regeneration), then
 -- the reminders, leftwards.
 P.situationalSlots = 3  -- set by the reminders' build (P.Reminders.Build)

@@ -1,9 +1,9 @@
--- Procable: Hunter (basic support, 2026-11-27).
+-- Procable: Hunter (basic support).
 --
--- TARGET AREA (P.Target): one row that keeps its order and closes up, in the author's priority order: Hunter's Mark
+-- TARGET AREA (P.Target): one row that keeps its order and closes up, in priority order: Hunter's Mark
 -- (any Hunter's by default: one Mark helps everyone, like Curse of the Elements), Serpent Sting, Viper Sting.
 -- Concussive Shot is a slow: it's in the Slows area (CrowdControl.lua). Reminder: no combat aspect (below).
--- Name IDs (checked in Forever's database, bindonforever.com, 2026-11-27: Forever kept these Vanilla IDs):
+-- Name IDs (checked in Forever's database, bindonforever.com: Forever kept these Vanilla IDs):
 -- Hunter's Mark 1130 (ranks 14323/14324/14325), Serpent Sting 1978, Viper Sting 3034.
 -- Not here: Summon Hawk (Forever's new Beast Mastery talent). Wowhead's Forever data shows no aura on the target
 -- for any of its spells (1293241: damage, a missile, server-side scripts; 1312637: summons a Hawk for 18 s;
@@ -19,11 +19,11 @@ local SPELLS = {
 local ORDER = { "huntersMark", "serpentSting", "viperSting" }
 local LAYOUT = { row = ORDER }
 
--- REMINDER (P.Reminders, 2026-11-27): no combat aspect up. Korcraft's Huntard (AspectAlert.lua, MIT; ideas only)
+-- REMINDER (P.Reminders): no combat aspect up. Korcraft's Huntard (AspectAlert.lua, MIT; ideas only)
 -- worked out the rules: Cheetah and Pack are travel aspects and don't count; only warn with something to fight.
 -- Huntard has to guess in combat (aura reads fail there; it falls back to your casts and can't see a cancel);
 -- Procable's reminder is the game's own display, which also sees an aspect dropped mid-fight.
--- Forever's aspects (the game client's tables, wago.tools wowf, 2026-11-27): Hawk, Monkey, Wild, Beast (Forever's
+-- Forever's aspects (the game client's tables, wago.tools wowf): Hawk, Monkey, Wild, Beast (Forever's
 -- new ranks 1299445-1299447), Cheetah, Pack. Viper and Falcon are in the tables too, but Season of Discovery IDs:
 -- Huntard says Forever has no Aspect of the Viper.
 -- The icon: the last combat aspect seen on you (saved per character), Hawk before any (choices); any combat aspect
