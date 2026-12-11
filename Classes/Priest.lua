@@ -34,25 +34,39 @@ local ORDER = { "shadowWordPain", "devouringPlague", "vampiricEmbrace", "shadowW
 local LAYOUT = { row = ORDER }
 
 local INNER_FIRE = { 588 }
--- In priority order (the Situational row, right to left): Fortitude, Inner Fire, Divine
--- Spirit, then Shadowform (casting Divine Spirit may take you out of Shadowform).
+-- THE SITUATIONAL ROW's items (P.Reminders), the default list first, in priority order (right to left):
+-- Fortitude, Inner Fire, Divine Spirit, then Shadowform (casting Divine Spirit may take you out of Shadowform).
+-- Every item can be limited to forms (no form, Shadowform). Then what the player may add (the Situational editor),
+-- from the game client's tables (plan/tools/wago/selfbuffs.py; racial buffs only show for those who have them).
 local REMINDERS = {
   -- warn: the rebuff warning's default, seconds before the buff ends.
-  { key = "fortitude", nameIDs = { 1243 }, alsoNameIDs = { 21562 }, warn = 180 },
+  { key = "fortitude", default = true, nameIDs = { 1243 }, alsoNameIDs = { 21562 }, warn = 180 },
   -- Inner Fire: when it shows is a setting (in combat and 10 s after, or also out of combat outside rest areas), and
   -- in dungeons and raids a rule of its own can replace it (out of combat only by default: mid-pull a healer's mana
   -- goes to heals; or in combat only, or always).
-  { key = "innerFire", nameIDs = INNER_FIRE, warn = 90, afterCombat = 10,
+  { key = "innerFire", default = true, special = true, nameIDs = INNER_FIRE, warn = 90, afterCombat = 10,
+    settingsHint = "The Inner Fire section on this page: when it shows, and its rules in dungeons and raids.",
     when = function()
       local path = "classes.PRIEST.reminders.innerFire."
       if P.Reminders.InInstance() and P:Get(path .. "dungeonRules") then return P:Get(path .. "dungeonWhen") or "out" end
       return P:Get(path .. "when") == "outside" and "outside" or "combat"
     end },
   -- Discipline talent, 60 minutes on Forever (Method: on everyone with a mana bar); Prayer of Spirit counts.
-  { key = "divineSpirit", nameIDs = { 14752 }, alsoNameIDs = { 27681 }, warn = 180 },
+  { key = "divineSpirit", default = true, nameIDs = { 14752 }, alsoNameIDs = { 27681 }, warn = 180 },
   -- Shadow (talent; Method: Shadowform halves your Shadow spells' cost): only Priests who have it (known spell); no
-  -- end, so no rebuff warning. In combat and for 10 s after it, never otherwise; rest areas don't matter.
-  { key = "shadowform", nameIDs = { 15473 }, warn = 0, combat = true, afterCombat = 10 },
+  -- end, so no rebuff warning. In combat and for 10 s after it by default.
+  { key = "shadowform", default = true, nameIDs = { 15473 }, warn = 0, defaultWhen = "delay", defaultDelay = 10 },
+  { key = "renew", show = "up", nameIDs = { 139 } },
+  { key = "fade", show = "up", nameIDs = { 586 } },
+  { key = "innerFocus", show = "up", nameIDs = { 14751 } },
+  { key = "powerInfusion", show = "up", nameIDs = { 10060 }, upAnyone = true },
+  { key = "fearWard", nameIDs = { 6346 } },
+  { key = "shadowProtection", nameIDs = { 976 } },
+  { key = "shadowguard", nameIDs = { 18137 } },
+  { key = "touchOfWeakness", nameIDs = { 2652 } },
+  { key = "elunesGrace", show = "up", nameIDs = { 2651 } },
+  { key = "feedback", show = "up", nameIDs = { 13896 } },
+  { key = "levitate", show = "up", nameIDs = { 1706 } },
 }
 local M = {}
 
@@ -82,6 +96,7 @@ function M:Build()
 end
 
 function M:OptionsPage(L)
+  P.Editor.Options(L)
   L:Heading("Target")
   L:Text("A row of your damage-over-time spells that keeps its order and closes up. Yours only, unless "
     .. "\"From others\" is on.", "GameFontDisableSmall")
@@ -94,13 +109,7 @@ function M:OptionsPage(L)
     function(on) P:Set("classes.PRIEST.innerFireReticle.enabled", on); P:BuildClass() end)
   L:Slider("Charges when cast", 1, 40, 1, function() return P:Get("classes.PRIEST.innerFireReticle.maxCharges") end,
     function(v) P:Set("classes.PRIEST.innerFireReticle.maxCharges", v); P:BuildClass() end)
-  L:ArcLook("classes.PRIEST.innerFireReticle")  L:Heading("Reminders")
-  P.Reminders.Options(L, "PRIEST", REMINDERS, {
-    fortitude = (P.SpellName(1243) or "Power Word: Fortitude") .. " missing",
-    innerFire = (P.SpellName(588) or "Inner Fire") .. " missing",
-    shadowform = (P.SpellName(15473) or "Shadowform") .. " missing (in combat)",
-    divineSpirit = (P.SpellName(14752) or "Divine Spirit") .. " missing",
-  })
+  L:ArcLook("classes.PRIEST.innerFireReticle")
   -- Inner Fire's rules: everywhere, then dungeons and raids on their own (it and its countdown).
   local innerFire = P.SpellName(588) or "Inner Fire"
   local path = "classes.PRIEST.reminders.innerFire."

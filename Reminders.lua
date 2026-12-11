@@ -1,47 +1,54 @@
--- Procable: missing-buff reminders, shared by every class: an important buff that isn't on
--- you shows as its icon alone (no border or background) in the situational area (Priest: Power Word: Fortitude; Warlock: Demon Armor
--- or Demon Skin; Druid: Mark of the Wild, and Thorns while in Bear Form).
+-- Procable: the Situational row, shared by every class: the class's items in the player's own order (the
+-- Situational editor, Editor.lua): buffs shown while they're up (Divine Shield, Frenzied Regeneration, a HoT),
+-- missing-buff reminders (an important buff that isn't on you shows as its icon alone, no border or background),
+-- or both; plus a class's own items (the Paladin's seal), built by its module.
 --
--- How, also in combat (where the game hides your buffs from addons): every reminder is an item in the Situational
--- row (after the class's own items; see "THE SITUATIONAL ROW" below), holding a Blizzard "missing icon"
--- (P.Auras.AddMissingIcon): the game itself hides the icon while the buff is up, from any caster, the group version
--- counting (Prayer of Fortitude, Gift of the Wild). Nothing reads the buff. The list's order is the priority order.
--- Blizzard matches buffs only by spell ID, so a reminder counts the IDs Procable knows for its names: your
+-- How, also in combat (where the game hides your buffs from addons): every item is part of a chain of anchors the
+-- game's layout resolves (see "THE SITUATIONAL ROW" below). A "missing" item holds a Blizzard "missing icon"
+-- (P.Auras.AddMissingIcon): the game itself hides the icon while the buff is up, from any caster, the group
+-- version counting (Prayer of Fortitude, Gift of the Wild). A "while up" item is a Blizzard row icon
+-- (P.Auras.AddRowIcon) the game sizes to its one icon. Nothing reads the buff.
+-- Blizzard matches buffs only by spell ID, so an item counts the IDs Procable knows for its names: your
 -- spellbook, the written ranks, and every rank seen on you out of combat from any caster (P.Spells learns them;
 -- a new one rebuilds after the fight). A rank never seen and not written (another Druid's higher Thorns) shows the
 -- reminder although the buff is up, until Procable has seen it once out of combat.
--- Rebuff warning: before the buff runs out, from a set time before its end (per reminder,
--- seconds, 0 = off), the same slot shows its icon with a yellow countdown (Blizzard countdown slot, like the seal's:
--- the game decides when, from the real buff, also in combat).
--- Whether a slot shows at all is our own frame's opacity, which may change in combat: the reminder is on, you
--- know the spell (checked when building), its condition holds (Thorns only in Bear Form), and you're not in a rest
--- area (city, inn) when "Hide in rest areas" is on (the default). Blizzard's displays are built out of combat only.
+-- Rebuff warning (missing items): before the buff runs out, from a set time before its end (seconds, 0 = off),
+-- the item shows its icon with a yellow countdown (Blizzard countdown slot, like the seal's: the game decides
+-- when, from the real buff, also in combat).
+-- Whether an item shows at all is our own frame's opacity, which may change in combat: the item is on and in the
+-- list, you know the spell (missing items; checked when building), its "when" holds (in combat, after a fight,
+-- outside rest areas, ...), its forms (Druid, Priest) and its condition hold.
 --
--- A class gives a list: { key, nameIDs = {...}, alsoNameIDs = {...} (other buffs that count),
--- condition = function() return true/false, or nil when it can't tell (then the last answer stays) end (optional),
--- warn = seconds (the rebuff warning's default), settingKey (share another reminder's settings) }, or instead of
--- nameIDs / alsoNameIDs: choices = { { key, nameIDs, alsoNameIDs }, ... } (one of several buffs: see Chosen), and
--- anyChoice = true when any choice being up counts (see R.Build); combat = true: only in combat (short buffs;
--- rest areas don't matter; or a function deciding it, e.g. a setting: the Paladin's aura), when = a function
--- returning "combat", "outside", "out" or "always" (instead of `combat`; see When: Inner Fire's rules, dungeons
--- included), afterCombat = seconds it stays after the fight; short = true for a buff of 4 minutes or less (Ice
--- Barrier): its rebuff countdown never pulses; ownOnly = true: only your own cast counts (a Paladin's aura).
--- Settings: classes.<CLASS>.reminders.<key>.enabled and .warn.
+-- A class registers its CATALOGUE (R.Register): every item it offers, the default ones (default = true) in the
+-- default order. An entry: { key, nameIDs = {...}, alsoNameIDs = {...} (other buffs that count), show = "missing"
+-- (default) or "up" (the default look), default = true (in the default list), special = true (logic beyond "this
+-- buff": marked in the editor), own = true (built by the class module: R.SetOwnItem), enabledPath (an older
+-- setting that switches it), warn = seconds (the rebuff warning's default), defaultWhen / defaultDelay (when it
+-- shows unless the player says otherwise; nil: the Situational area's), formsDefault = { form = true } (the forms
+-- it shows in by default; nil: all), condition = function() return true/false, or nil when it can't tell (then the
+-- last answer stays) end, when = a function returning "combat", "outside", "out" or "always" (the item's own
+-- rules, e.g. Inner Fire's; with afterCombat = seconds it stays after a fight), or instead of nameIDs /
+-- alsoNameIDs: choices = { { key, nameIDs, alsoNameIDs }, ... } (one of several buffs: see Chosen), and
+-- anyChoice = true when any choice being up counts; short = true for a buff of 4 minutes or less (Ice Barrier):
+-- its rebuff countdown never pulses; ownOnly = true: only your own cast counts (a Paladin's aura); upAnyone =
+-- true: "while up" counts anyone's cast (otherwise yours only); settingsHint: where its other settings are.
+-- Settings per item: classes.<CLASS>.reminders.<key>.enabled, show, warn, when, delay, forms.<form>, alphaUp,
+-- alphaMissing ("default" or nil: the Situational area's); the list: classes.<CLASS>.situational.order.
 
 local _, P = ...
 
 local R = {}
 P.Reminders = R
 
-local list, classFile
-local firstSlot = 0  -- the class's own items before the reminders (the seal and Divine Shield; Frenzied Regeneration)
-local slots = {}      -- the built reminder items, in priority order (see R.Build)
--- Each item's frames (new on every build, see R.Build): shown (its opacity), anchor (where the row puts it), spot
--- (its countdown's place), holder (its missing icon's square).
+local catalogue, byKey, classFile
+local slots = {}      -- the built generic items, in the row's order (see R.Build)
+local row = {}        -- the whole row in order: { own = key } or { slot = item }
+-- Each generic item's frames (new on every build, see R.Build): shown (its opacity), anchor (where the row puts
+-- it), spot (its countdown's place), holder (its missing icon's square).
 local built = {}      -- containers and clips of the current build (hidden on the next)
-local lastCondition = {}  -- reminder key -> the condition's last known answer
-local knownChoices = {}   -- reminder key -> { choice key, ... } you know, in the list's order
-local ownItems = {}       -- the class's own items, in priority order (R.SetOwnItems)
+local lastCondition = {}  -- item key -> the condition's last known answer
+local knownChoices = {}   -- item key -> { choice key, ... } you know, in the list's order
+local ownItems = {}       -- key -> the class's own built item (R.SetOwnItem)
 local signature
 -- The rebuff countdown's last seconds pulse: the Shared page's setting (reminderPulse: on, 25 s by default).
 local function PulseSeconds()
@@ -50,22 +57,200 @@ local function PulseSeconds()
 end
 local YELLOW = { 1, 0.82, 0 }
 
--- A reminder can share another's settings (settingKey), e.g. Demon Skin uses Demon Armor's.
-local function Setting(class, reminder, field)
-  return P:Get("classes." .. class .. ".reminders." .. (reminder.settingKey or reminder.key) .. "." .. field)
+---------------------------------------------------------------------------
+-- Settings
+---------------------------------------------------------------------------
+
+-- An item can share another's settings (settingKey).
+local function ItemPath(class, entry)
+  return "classes." .. class .. ".reminders." .. (entry.settingKey or entry.key) .. "."
+end
+R.ItemPath = ItemPath
+
+local function Setting(class, entry, field)
+  return P:Get(ItemPath(class, entry) .. field)
 end
 
-local function Enabled(reminder)
-  local value = Setting(classFile, reminder, "enabled")
+function R.Enabled(class, entry)
+  local value
+  if entry.enabledPath then value = P:Get(entry.enabledPath) else value = Setting(class, entry, "enabled") end
   return value == nil or value == true
 end
 
--- Seconds before the buff ends that the rebuff warning starts (0: off).
-local function Warn(class, reminder)
-  local value = Setting(class, reminder, "warn")
-  if value == nil then value = reminder.warn or 0 end
+function R.SetEnabled(class, entry, on)
+  if entry.enabledPath then P:Set(entry.enabledPath, on) else P:Set(ItemPath(class, entry) .. "enabled", on) end
+end
+
+-- "up" (while it's up), "missing" (when it's missing) or "both". Items with choices are always "missing".
+function R.ShowMode(class, entry)
+  if entry.own or entry.choices then return entry.show or "missing" end
+  local value = Setting(class, entry, "show")
+  if value == "up" or value == "missing" or value == "both" then return value end
+  return entry.show or "missing"
+end
+
+-- Seconds before the buff ends that the rebuff warning starts (0: off; missing items only).
+function R.Warn(class, entry)
+  local value = Setting(class, entry, "warn")
+  if value == nil then value = entry.warn or 0 end
   return value
 end
+
+-- The Situational area's own opacity, "when" and delay (the defaults for items set to "Default"). Its "when" is
+-- "outside" unless the older "Hide in rest areas" switch was turned off.
+function R.AreaAlpha()
+  return P:Get("areas.situational.alpha") or 1
+end
+
+function R.AreaWhen()
+  local value = P:Get("areas.situational.when")
+  if value == nil or value == "outside" then
+    return P:Get("reminders.hideResting") == false and "always" or "outside"
+  end
+  return value
+end
+
+function R.AreaDelay()
+  return P:Get("areas.situational.delay") or 45
+end
+
+-- An item's opacity for one look ("Up" or "Missing"): its own, or the area's.
+function R.Alpha(class, entry, look)
+  local value = Setting(class, entry, "alpha" .. look)
+  if type(value) ~= "number" then return R.AreaAlpha() end
+  return value
+end
+
+-- When an item shows ("combat", "delay", "outside", "out", "always") and, for "delay", how many seconds after a
+-- fight. The item's own rules (`when` function, e.g. Inner Fire) come first.
+local function When(class, entry)
+  if entry.when then
+    local value = entry.when()
+    if value == "combat" and entry.afterCombat then return "delay", entry.afterCombat end
+    return value
+  end
+  local value = Setting(class, entry, "when")
+  if value == nil then value = entry.defaultWhen or "default" end
+  local delay
+  if value == "default" then
+    value = R.AreaWhen()
+    delay = R.AreaDelay()
+  end
+  if value == "delay" then
+    if delay == nil then
+      delay = Setting(class, entry, "delay")
+      if delay == nil then delay = entry.defaultDelay end
+      if type(delay) ~= "number" then delay = R.AreaDelay() end
+    end
+    return value, delay
+  end
+  return value
+end
+R.When = When
+
+-- Whether the class has forms an item can be limited to (Druid, Priest).
+function R.Forms(class)
+  return P.Shield and P.Shield.OfferedForms(class) or {}
+end
+
+function R.FormOn(class, entry, form)
+  local value = Setting(class, entry, "forms." .. form)
+  if value == nil then value = entry.formsDefault == nil or entry.formsDefault[form] == true end
+  return value == true
+end
+
+-- Whether an item may show in the current form: true / false, or nil when the form isn't known.
+local function FormAllows(entry)
+  if #R.Forms(classFile) == 0 then return true end
+  local form = P.Shield.CurrentForm()
+  if form == nil then return nil end
+  return R.FormOn(classFile, entry, form)
+end
+
+---------------------------------------------------------------------------
+-- The list
+---------------------------------------------------------------------------
+
+local function OrderPath(class)
+  return "classes." .. class .. ".situational.order"
+end
+
+-- The item keys in the player's order (the class's default list until the player changes it).
+function R.Order()
+  if not catalogue then return {} end
+  local saved = P:Get(OrderPath(classFile))
+  local out, seen = {}, {}
+  if type(saved) == "table" then
+    for _, key in ipairs(saved) do
+      if byKey[key] and not seen[key] then
+        out[#out + 1] = key
+        seen[key] = true
+      end
+    end
+  else
+    for _, entry in ipairs(catalogue) do
+      if entry.default then out[#out + 1] = entry.key end
+    end
+  end
+  return out
+end
+
+function R.SetOrder(keys)
+  local copy = {}
+  for _, key in ipairs(keys) do copy[#copy + 1] = key end
+  P:Set(OrderPath(classFile), copy)
+  P:BuildClass()
+end
+
+function R.Remove(key)
+  local keys = R.Order()
+  for i, k in ipairs(keys) do
+    if k == key then table.remove(keys, i) break end
+  end
+  R.SetOrder(keys)
+end
+
+-- Adds an item at the end of the list (the lowest priority), switched on.
+function R.Add(key)
+  if not byKey[key] then return end
+  local keys = R.Order()
+  for _, k in ipairs(keys) do if k == key then return end end
+  keys[#keys + 1] = key
+  R.SetEnabled(classFile, byKey[key], true)
+  R.SetOrder(keys)
+end
+
+-- Moves an item to position `index` (1 = the highest priority, nearest your character).
+function R.Move(key, index)
+  local keys, from = R.Order(), nil
+  for i, k in ipairs(keys) do if k == key then from = i end end
+  if not from then return end
+  table.remove(keys, from)
+  index = math.max(1, math.min(#keys + 1, index))
+  table.insert(keys, index, key)
+  R.SetOrder(keys)
+end
+
+function R.ResetOrder()
+  P:Reset(OrderPath(classFile))
+  P:BuildClass()
+end
+
+function R.Entry(key)
+  return byKey and byKey[key]
+end
+
+function R.Catalogue()
+  return catalogue or {}
+end
+
+function R.Class()
+  return classFile
+end
+
+---------------------------------------------------------------------------
+-- Names, IDs and choices
+---------------------------------------------------------------------------
 
 -- The buff's name and every ID that counts for it, from any caster: its own ranks and its group versions'.
 local function Resolve(buff)
@@ -78,12 +263,41 @@ local function Resolve(buff)
   return name, ids
 end
 
--- Choices: a reminder for one of several buffs (a Paladin's blessings, a Mage's armors),
--- where the player's preference isn't known. The reminder shows the chosen one's icon: the last one of yours seen on
--- you (out of combat, saved per character: a blessing cast on someone else doesn't count, so a Wisdom cast on a
--- Mage doesn't make the reminder want Wisdom over the Might on you; a /reload keeps it), or before any, the
--- first in the list you know (Blessing of Kings). A new choice rebuilds the reminder (out of combat, where choices
--- are learned).
+-- Whether you can cast an item (any of its choices, or any of its names).
+function R.Knows(entry)
+  if entry.known then return entry.known() end
+  for _, buff in ipairs(entry.choices or { entry }) do
+    local name = P.Spells.Name(buff.nameIDs, true)
+    if name and P.Spells.Knows(name) then return true end
+    for _, id in ipairs(buff.alsoNameIDs or {}) do
+      local also = P.Spells.Name({ id }, true)
+      if also and P.Spells.Knows(also) then return true end
+    end
+  end
+  return false
+end
+
+-- An item's name and icon for the editor.
+function R.Label(entry)
+  if entry.label then return type(entry.label) == "function" and entry.label() or entry.label end
+  local buff = entry.choices and entry.choices[1] or entry
+  return P.Spells.Name(buff.nameIDs, true) or P.SpellName(buff.nameIDs[1]) or entry.key
+end
+
+function R.Icon(entry)
+  if entry.icon then return entry.icon() end
+  for _, s in ipairs(slots) do
+    if s.reminder == entry and s.iconID then return P.SpellIcon(s.iconID) or 134400 end
+  end
+  local buff = entry.choices and entry.choices[1] or entry
+  return P.SpellIcon(buff.nameIDs[1]) or 134400
+end
+
+-- Choices: an item for one of several buffs (a Paladin's blessings, a Mage's armors), where the player's
+-- preference isn't known. The item shows the chosen one's icon: the last one of yours seen on you (out of combat,
+-- saved per character: a blessing cast on someone else doesn't count, so a Wisdom cast on a Mage doesn't make the
+-- reminder want Wisdom over the Might on you; a /reload keeps it), or before any, the first in the list you know
+-- (Blessing of Kings). A new choice rebuilds the item (out of combat, where choices are learned).
 local function Learned()
   if not P.char then return {} end
   P.char.learned.choices = P.char.learned.choices or {}
@@ -103,37 +317,39 @@ local function Chosen(reminder, entries)
   return Find(wanted) or entries[1]
 end
 
-local function DrawIcon(clip, holder, spellID)
+local function DrawIcon(clip, holder, spellID, alpha)
   local icon = clip:CreateTexture(nil, "ARTWORK")
   icon:SetAllPoints(holder)
   icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   icon:SetTexture(P.SpellIcon(spellID) or 134400)
+  icon:SetAlpha(alpha)
   return icon
 end
 
--- THE SITUATIONAL ROW (like the target row, in the opposite direction): it starts at the
--- area's right edge, next to your character, and grows left in priority order, collapsing: only what shows takes a
--- place. First the class's own items (the Paladin's seal, then Divine Shield; the Druid's Frenzied Regeneration;
--- R.SetOwnItems), then the reminders in their list's order. The game decides in combat whether a buff is up and
--- Procable can't read it, so the row is a chain the game's own layout resolves: each item hangs by its top right
--- corner from the previous item's left edge, and an item that shows nothing has no width:
---   * a reminder's "missing" icon: the clip around it (P.Auras.AddMissingIcon) has the icon's width plus the gap
+-- THE SITUATIONAL ROW (like the target row, in the opposite direction): it starts at the area's right edge, next
+-- to your character, and grows left in the list's order, collapsing: only what shows takes a place. The game
+-- decides in combat whether a buff is up and Procable can't read it, so the row is a chain the game's own layout
+-- resolves: each item hangs by its top right corner from the previous item's left edge, and an item that shows
+-- nothing has no width:
+--   * a "missing" item's icon: the clip around it (P.Auras.AddMissingIcon) has the icon's width plus the gap
 --     while the buff is missing and none while it's up (its margin is half the gap, so the edges meet exactly);
 --   * its rebuff countdown (the buff is up then): the game draws it in the item's countdown place, Procable's own
 --     frame (one slot) at the item's start; from the start of the buff's last seconds to its end the missing icon's
 --     square hangs left of it (so the place takes room), otherwise at the item's start (the place takes none; no
---     frame of no width). The game won't tell the layout when a buff's last seconds start, so Procable times it from the
---     buff's end time, read out of combat (a buff running out is a buff that's
---     there). The place closes at once when the game gives the countdown a new buff (yours or someone else's,
---     R.Renewed), else after the fight. Nothing hangs from the game's countdown text: the game locks it, and in
---     test.11 a frame hung from it became "forbidden" in combat;
---   * a buff that shows while up (Divine Shield): P.Auras.AddRowIcon, a container the game sizes to its one icon;
---   * the seal: always its place in combat (always there, in front of anything else), none out of
---     combat (nothing of it shows then).
--- What Procable hides itself (combat-only reminders out of combat, rest areas, conditions, the seal out of combat)
--- is taken out of the chain by re-hanging the next item (our own frames, R.Update; also in combat). Its opacity is a
--- separate plain frame per item (`shown`) that nothing of the game's hangs from, so hiding always works in combat.
--- Each item: { anchor = our frame the row moves, edge = { region, point, x, y }: where the next item hangs }.
+--     frame of no width). The game won't tell the layout when a buff's last seconds start, so Procable times it from
+--     the buff's end time, read out of combat (a buff running out is a buff that's there). The place closes at once
+--     when the game gives the countdown a new buff (yours or someone else's, R.Renewed), else after the fight.
+--     Nothing hangs from the game's countdown text: the game locks it, and a frame hung from it became "forbidden"
+--     in combat;
+--   * a "while up" item (Divine Shield): P.Auras.AddRowIcon, a container the game sizes to its one icon (1 x 1
+--     when empty, so the next item hangs 1 to the right of its left edge);
+--   * "both": the row icon, and the missing icon's square hung from the row icon's left edge: one of the two has
+--     the room (the buff is either up or not);
+--   * a class's own item (the seal): its module's frames and rules (R.SetOwnItem).
+-- What Procable hides itself (an item's "when", forms, conditions, the seal out of combat) is taken out of the
+-- chain by re-hanging the next item (our own frames, R.Update; also in combat). Its opacity is a separate plain
+-- frame per item (`shown`) that nothing of the game's hangs from, so hiding always works in combat.
+-- Each built item: { anchor = our frame the row moves, edge = { region, point, x, y }: where the next item hangs }.
 
 local placedAt = setmetatable({}, { __mode = "k" })  -- frame -> where it hangs now (only moved on a change)
 local rowStart  -- the row's start: the area's top right corner
@@ -153,8 +369,8 @@ local function Moved(ok, err)
   P:Debug("rowMoveRefused", { error = tostring(err):sub(1, 200), combat = P.InCombat() or nil })
 end
 
--- Out of combat (from the class module's Build): one item per reminder that's on and known. Blizzard's displays
--- are only rebuilt when something they depend on changed.
+-- Out of combat (from the class module's Build): one item per list entry that's on (and, for missing items,
+-- known). Blizzard's displays are only rebuilt when something they depend on changed.
 local BuildReminders
 function R.Build()
   local start = P:Now()
@@ -162,45 +378,143 @@ function R.Build()
   P:BuildPart("reminders", start)  -- its share of the build, for the debug companion
 end
 
-BuildReminders = function()
-  if not list or P.InCombat() then return end
-  local size, spacing = P:Get("iconSize"), P:Get("rowSpacing")
-  local due, parts = {}, { tostring(size), tostring(spacing), tostring(PulseSeconds()) }
-  for _, reminder in ipairs(list) do
-    if Enabled(reminder) then
-      local entries = {}
-      for _, buff in ipairs(reminder.choices or { reminder }) do
-        local name, ids = Resolve(buff)
-        if name and P.Spells.Knows(name) and next(ids) then
-          entries[#entries + 1] = { buff = buff, choice = reminder.choices and buff.key or nil, ids = ids }
+-- What a generic item needs: its look, IDs and the choice shown.
+local function Prepare(entry)
+  local mode = R.ShowMode(classFile, entry)
+  local entries = {}
+  for _, buff in ipairs(entry.choices or { entry }) do
+    local name, ids = Resolve(buff)
+    -- Missing items need a buff you can cast; a "while up" item shows the buff whoever cast it.
+    if name and next(ids) and (mode == "up" or P.Spells.Knows(name)) then
+      entries[#entries + 1] = { buff = buff, choice = entry.choices and buff.key or nil, ids = ids }
+    end
+  end
+  if #entries == 0 then
+    knownChoices[entry.key] = nil
+    return nil
+  end
+  local known = {}
+  for _, e in ipairs(entries) do known[#known + 1] = e.choice end
+  knownChoices[entry.key] = known
+  local chosen = Chosen(entry, entries)
+  -- anyChoice: the item is about any of the choices being up (a Hunter's combat aspects), not just the chosen
+  -- one; the chosen one only decides the icon.
+  local ids = chosen.ids
+  if entry.anyChoice and #entries > 1 then
+    ids = {}
+    for _, e in ipairs(entries) do
+      for id in pairs(e.ids) do ids[id] = true end
+    end
+  end
+  local warn = mode == "missing" and R.Warn(classFile, entry) or 0
+  return { reminder = entry, entries = entries, chosen = chosen, ids = ids, warn = warn, mode = mode,
+    alphaUp = R.Alpha(classFile, entry, "Up"), alphaMissing = R.Alpha(classFile, entry, "Missing") }
+end
+
+-- Builds one generic item's frames (see THE SITUATIONAL ROW).
+local function BuildItem(d, size, spacing)
+  local area = P.areas.situational
+  local margin = spacing / 2
+  -- shown: the item's opacity (what Procable hides itself), a plain frame over the area that nothing of the
+  -- game's hangs from, so it can always be changed in combat (a frame hung from the game's countdown text
+  -- becomes "forbidden" in combat). Everything else of the item is inside it.
+  local shown = CreateFrame("Frame", nil, area)
+  shown:SetAllPoints(area)
+  -- Frames anchored to the game's sized displays opt out of untrusted layout scripts (see AddMissingIcon).
+  local anchor = CreateFrame("Frame", nil, shown, "DisableUntrustedLayoutScriptsTemplate")
+  anchor:SetSize(1, 1)
+  local reminder, chosen = d.reminder, d.chosen
+  local key = "procable_reminder_" .. reminder.key
+  local iconID = chosen.buff.nameIDs[1]
+  local item = { reminder = reminder, mode = d.mode, iconID = iconID }
+  local edge, holder, spot, container, clip, icon, upContainer
+  -- A "while up" part: the game's row icon, yours only unless the item counts anyone's.
+  if d.mode == "up" or d.mode == "both" then
+    local filter = reminder.upAnyone and "HELPFUL" or "HELPFUL|PLAYER"
+    upContainer = P.Auras.AddRowIcon("player", anchor, key .. "_up", filter, d.ids, size, spacing, d.alphaUp)
+    built[#built + 1] = { container = upContainer }
+    edge = upContainer and { upContainer, "TOPLEFT", 1, 0 } or { anchor, "TOPLEFT", -size - spacing, 0 }
+  end
+  if d.mode == "missing" or d.mode == "both" then
+    -- The countdown's place: always one slot (icon and gap) at the item's start. The missing icon's square hangs
+    -- from the item's start while the place is closed and from the place's left edge while it's open (the buff's
+    -- last seconds, R.Update). Never a frame of no width: the game gives such a frame, and everything hung from
+    -- it, no position at all, so nothing shows (no missing icons unless a countdown runs). "Both" items have no
+    -- countdown: their row icon shows the seconds left.
+    local start = edge or { anchor, "TOPRIGHT", 0, 0 }
+    spot = CreateFrame("Frame", nil, shown, "DisableUntrustedLayoutScriptsTemplate")
+    spot:SetSize(size + spacing, size)
+    spot:SetPoint("TOPRIGHT", start[1], start[2], start[3], start[4])
+    holder = CreateFrame("Frame", nil, shown, "DisableUntrustedLayoutScriptsTemplate")
+    holder:SetSize(size, size)
+    holder:SetPoint("TOPRIGHT", start[1], start[2], start[3], start[4])
+    -- ownOnly: only your own cast of the buff counts (a Paladin's aura: another Paladin's on you doesn't).
+    local filter = reminder.ownOnly and "HELPFUL|PLAYER" or "HELPFUL"
+    local warnKey, pulseKey = key .. "_warn", key .. "_pulse"
+    if d.warn > 0 then
+      local warning = P.Auras.NewContainer("player", holder)
+      if warning then
+        -- The last seconds pulse (class buffs lasting over 4 minutes; `short` reminders such as Ice Barrier
+        -- never do). Two of the game's countdowns in the countdown's place: the normal one down to the pulse's
+        -- start, the pulsing one below; the game picks which shows from the real time left. A new buff given to
+        -- them (yours or someone else's) closes the place at once (Renewed).
+        local pulse = (not reminder.short) and math.min(PulseSeconds(), d.warn) or 0
+        local texture = P.SpellIcon(iconID) or 134400
+        local opts = { anchorTo = { spot, "TOPRIGHT" }, onAssigned = function() R.Renewed(item) end }
+        if d.warn > pulse then
+          opts.from = pulse
+          P.Auras.AddCountdownSlot(warning, warnKey, filter, d.ids, holder, size, d.warn, texture,
+            YELLOW[1], YELLOW[2], YELLOW[3], opts)
         end
+        if pulse > 0 then
+          P.Auras.AddCountdownSlot(warning, pulseKey, filter, d.ids, holder, size, pulse, texture,
+            YELLOW[1], YELLOW[2], YELLOW[3], { anchorTo = opts.anchorTo, onAssigned = opts.onAssigned,
+            pulse = true })
+        end
+        built[#built + 1] = { container = warning }
       end
-      if #entries > 0 then
-        local known = {}
-        for _, entry in ipairs(entries) do known[#known + 1] = entry.choice end
-        knownChoices[reminder.key] = known
-        local chosen = Chosen(reminder, entries)
-        -- anyChoice: the reminder is about any of the choices being up (a Hunter's combat aspects), not just the
-        -- chosen one; the chosen one only decides the icon.
-        local ids = chosen.ids
-        if reminder.anyChoice and #entries > 1 then
-          ids = {}
-          for _, entry in ipairs(entries) do
-            for id in pairs(entry.ids) do ids[id] = true end
-          end
-        end
-        local warn = Warn(classFile, reminder)
-        due[#due + 1] = { reminder = reminder, entries = entries, chosen = chosen, ids = ids, warn = warn }
-        local key = reminder.key .. (chosen.choice and (":" .. chosen.choice) or "")
-        P:Track("reminders", reminder.key, ids)
-        parts[#parts + 1] = key .. "=" .. P.Spells.Signature(ids) .. "/" .. warn
+    end
+    container, clip = P.Auras.AddMissingIcon("player", holder, key, filter, d.ids, size, margin,
+      function(c) icon = DrawIcon(c, holder, iconID, d.alphaMissing) end)
+    built[#built + 1] = { container = container, clip = clip }
+    -- The next item hangs from the clip's left edge: half a gap further left, and down to the holder's top.
+    edge = clip and { clip, "TOPLEFT", -margin, -margin } or { holder, "TOPLEFT", -spacing, 0 }
+    item.start = start
+    item.warnKeys = { warnKey, pulseKey }
+  end
+  -- Everything after `edge` is also for the debug companion (where each part really is).
+  item.shown, item.anchor, item.spot, item.edge, item.frame = shown, anchor, spot, edge, holder or anchor
+  item.choice, item.entries, item.ids, item.warn = chosen.choice, d.entries, d.ids, d.warn
+  item.container, item.clip, item.icon, item.upContainer = container, clip, icon, upContainer
+  item.debugKey = reminder.key .. (chosen.choice and (":" .. chosen.choice) or "")
+  return item
+end
+
+BuildReminders = function()
+  if not catalogue or P.InCombat() then return end
+  local size, spacing = P:Get("iconSize"), P:Get("rowSpacing")
+  -- The swipe setting too: "while up" icons get theirs when built.
+  local due, parts = {}, { tostring(size), tostring(spacing), tostring(PulseSeconds()), tostring(P:Get("swipe")) }
+  for _, key in ipairs(R.Order()) do
+    local entry = byKey[key]
+    if R.Enabled(classFile, entry) then
+      if entry.own then
+        due[#due + 1] = { own = key }
+        parts[#parts + 1] = "own:" .. key
       else
-        knownChoices[reminder.key] = nil
+        local d = Prepare(entry)
+        if d then
+          due[#due + 1] = d
+          local id = entry.key .. (d.chosen.choice and (":" .. d.chosen.choice) or "")
+          P:Track("reminders", entry.key, d.ids)
+          parts[#parts + 1] = table.concat({ id, P.Spells.Signature(d.ids), d.warn, d.mode,
+            tostring(d.alphaUp), tostring(d.alphaMissing) }, "/")
+        end
       end
     end
   end
-  -- The Situational area is as wide as its items: the class's own ones, then one per reminder (Layout.lua).
-  P:SetSituationalSlots(firstSlot + #due)
+  -- The Situational area is as wide as its items (Layout.lua).
+  P:SetSituationalSlots(#due)
   local new = table.concat(parts, ";")
   if new ~= signature then
     signature = new
@@ -217,79 +531,27 @@ BuildReminders = function()
     end
     wipe(built)
     wipe(slots)
-    P:Debug("remindersRebuilt", { reminders = #due })
-    local area = P.areas.situational
-    local margin = spacing / 2
+    wipe(row)
+    local count = 0
+    for _, d in ipairs(due) do if not d.own then count = count + 1 end end
+    P:Debug("remindersRebuilt", { reminders = count })
     for _, d in ipairs(due) do
-      -- shown: the item's opacity (what Procable hides itself), a plain frame over the area that nothing of the
-      -- game's hangs from, so it can always be changed in combat (a frame hung from the game's
-      -- countdown text becomes "forbidden" in combat). Everything else of the item is inside it.
-      local shown = CreateFrame("Frame", nil, area)
-      shown:SetAllPoints(area)
-      -- Frames anchored to the game's sized displays opt out of untrusted layout scripts (see AddMissingIcon).
-      local anchor = CreateFrame("Frame", nil, shown, "DisableUntrustedLayoutScriptsTemplate")
-      anchor:SetSize(1, 1)
-      -- The countdown's place: always one slot (icon and gap) at the item's start. The missing icon's square hangs
-      -- from the item's start while the place is closed and from the place's left edge while it's open (the buff's
-      -- last seconds, R.Update). Never a frame of no width: the game gives such a frame, and everything hung from
-      -- it, no position at all, so nothing shows (no missing icons unless a countdown runs).
-      local spot = CreateFrame("Frame", nil, shown, "DisableUntrustedLayoutScriptsTemplate")
-      spot:SetSize(size + spacing, size)
-      spot:SetPoint("TOPRIGHT", anchor, "TOPRIGHT", 0, 0)
-      local holder = CreateFrame("Frame", nil, shown, "DisableUntrustedLayoutScriptsTemplate")
-      holder:SetSize(size, size)
-      holder:SetPoint("TOPRIGHT", anchor, "TOPRIGHT", 0, 0)
-      local reminder, chosen = d.reminder, d.chosen
-      local icon
-      local key = "procable_reminder_" .. reminder.key
-      local iconID = chosen.buff.nameIDs[1]
-      -- ownOnly: only your own cast of the buff counts (a Paladin's aura: another Paladin's on you doesn't).
-      local filter = reminder.ownOnly and "HELPFUL|PLAYER" or "HELPFUL"
-      local warnKey, pulseKey = key .. "_warn", key .. "_pulse"
-      local item = { reminder = reminder }
-      if d.warn > 0 then
-        local warning = P.Auras.NewContainer("player", holder)
-        if warning then
-          -- The last seconds pulse (class buffs lasting over 4 minutes; `short` reminders
-          -- such as Ice Barrier never do). Two of the game's countdowns in the countdown's place: the normal one
-          -- down to the pulse's start, the pulsing one below; the game picks which shows from the real time left.
-          -- A new buff given to them (yours or someone else's) closes the place at once (Renewed).
-          local pulse = (not reminder.short) and math.min(PulseSeconds(), d.warn) or 0
-          local texture = P.SpellIcon(iconID) or 134400
-          local opts = { anchorTo = { spot, "TOPRIGHT" }, onAssigned = function() R.Renewed(item) end }
-          if d.warn > pulse then
-            opts.from = pulse
-            P.Auras.AddCountdownSlot(warning, warnKey, filter, d.ids, holder, size, d.warn, texture,
-              YELLOW[1], YELLOW[2], YELLOW[3], opts)
-          end
-          if pulse > 0 then
-            P.Auras.AddCountdownSlot(warning, pulseKey, filter, d.ids, holder, size, pulse, texture,
-              YELLOW[1], YELLOW[2], YELLOW[3], { anchorTo = opts.anchorTo, onAssigned = opts.onAssigned,
-              pulse = true })
-          end
-          built[#built + 1] = { container = warning }
-        end
+      if d.own then
+        row[#row + 1] = { own = d.own }
+      else
+        local item = BuildItem(d, size, spacing)
+        slots[#slots + 1] = item
+        row[#row + 1] = { slot = item }
       end
-      local container, clip = P.Auras.AddMissingIcon("player", holder, key,
-        filter, d.ids, size, margin, function(c) icon = DrawIcon(c, holder, iconID) end)
-      built[#built + 1] = { container = container, clip = clip }
-      -- The next item hangs from the clip's left edge: half a gap further left, and down to the holder's top.
-      local edge = clip and { clip, "TOPLEFT", -margin, -margin } or { holder, "TOPLEFT", -spacing, 0 }
-      -- Everything after `edge` is also for the debug companion (where each part really is).
-      item.shown, item.anchor, item.spot, item.edge, item.frame = shown, anchor, spot, edge, holder
-      item.choice, item.entries, item.ids, item.warn = chosen.choice, d.entries, d.ids, d.warn
-      item.container, item.clip, item.icon, item.warnKeys = container, clip, icon, { warnKey, pulseKey }
-      item.debugKey = reminder.key .. (chosen.choice and (":" .. chosen.choice) or "")
-      slots[#slots + 1] = item
     end
   end
   R.Scan(true)
 end
 
--- The class's own items, before the reminders (from its Build, out of combat): { anchor, edge, active(fighting) },
--- and onActive(on) for an item shown by its own frame's opacity (the seal), told on every update.
-function R.SetOwnItems(items)
-  ownItems = items or {}
+-- A class's own item (from its Build, out of combat): { anchor, edge, active(fighting) }, and onActive(on) for
+-- an item shown by its own frame's opacity (the seal), told on every update. nil: none (the item is off).
+function R.SetOwnItem(key, item)
+  ownItems[key] = item
   R.Update()
 end
 
@@ -313,7 +575,7 @@ end
 local function ScanYourBuffs()
   if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return false, false end
   local near, changed, learned = false, false, Learned()
-  -- Each reminder's buff end time (for its countdown's place, R.Update): the latest of the matching buffs on you.
+  -- Each item's buff end time (for its countdown's place, R.Update): the latest of the matching buffs on you.
   local expires = {}
   for i = 1, 40 do
     local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
@@ -353,14 +615,9 @@ local function Resting()
   return ok and not P.IsSecret(resting) and resting == true
 end
 
--- Combat reminders: our own flag from the fight events (InCombatLockdown isn't true yet while
--- PLAYER_REGEN_DISABLED runs), and when the last fight ended.
+-- In a fight: our own flag from the fight events (InCombatLockdown isn't true yet while PLAYER_REGEN_DISABLED
+-- runs), and when the last fight ended.
 local fighting, fightEnded = false, nil
-
-local function InCombatWindow(reminder)
-  if fighting then return true end
-  return reminder.afterCombat ~= nil and fightEnded ~= nil and GetTime() - fightEnded < reminder.afterCombat
-end
 
 -- In a dungeon or raid: read on entering the world and on zone changes (it doesn't change mid-fight), so a fight
 -- never needs it. nil until known.
@@ -376,75 +633,156 @@ function R.InInstance()
   return inInstance
 end
 
--- When a reminder may show: its `when` (a function returning "combat", "outside", "out" or "always"), else
--- "combat" for `combat` reminders and "outside" for the others.
---   combat   in combat (and `afterCombat` seconds after it)
---   outside  in and out of combat, but not in rest areas out of combat
+-- Whether a "when" allows showing now, and why not (for the debug companion).
+--   combat   in combat
+--   delay    in combat and `delay` seconds after it
+--   outside  in and out of combat, but not in rest areas out of combat (combat beats rest areas and campfires: a
+--            world boss pulled into Stormwind, a tiger dragged to your campfire)
 --   out      out of combat only
 --   always   in and out of combat, rest areas too
-local function When(reminder)
-  if reminder.when then return reminder.when() end
-  local combatOnly = reminder.combat
-  if type(combatOnly) == "function" then combatOnly = combatOnly() end
-  return combatOnly and "combat" or "outside"
+local function WhenAllows(when, delay, resting)
+  if when == "combat" then
+    if not fighting then return false, "not in combat" end
+  elseif when == "delay" then
+    if not fighting and not (fightEnded ~= nil and GetTime() - fightEnded < (delay or 0)) then
+      return false, "not in combat"
+    end
+  elseif when == "out" then
+    if fighting then return false, "in combat" end
+  elseif when == "outside" then
+    if resting and not fighting then return false, "rest area" end
+  end
+  return true
 end
+
+-- Edit mode: while the layout is unlocked the row shows a preview of every item in the list instead (Procable's
+-- own textures, out of combat only, like unlocking).
+local preview
+local function UpdatePreview()
+  local area = P.areas.situational
+  if not area then return end
+  local on = P.unlocked and catalogue ~= nil
+  if not on then
+    if preview then preview:Hide() end
+    return
+  end
+  if not preview then
+    preview = CreateFrame("Frame", nil, area)
+    preview:SetAllPoints(area)
+    preview.icons = {}
+  end
+  preview:SetFrameLevel(area:GetFrameLevel() + 20)
+  for _, tex in ipairs(preview.icons) do tex:Hide() end
+  local size, spacing = P:Get("iconSize"), P:Get("rowSpacing")
+  local n = 0
+  for _, key in ipairs(R.Order()) do
+    local entry = byKey[key]
+    if R.Enabled(classFile, entry) then
+      n = n + 1
+      local tex = preview.icons[n]
+      if not tex then
+        tex = preview:CreateTexture(nil, "ARTWORK")
+        tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        preview.icons[n] = tex
+      end
+      tex:ClearAllPoints()
+      tex:SetSize(size, size)
+      tex:SetPoint("TOPRIGHT", area, "TOPRIGHT", -(n - 1) * (size + spacing), 0)
+      tex:SetTexture(R.Icon(entry))
+      local look = entry.previewAlpha and entry.previewAlpha()
+      if look == nil then
+        look = R.Alpha(classFile, entry, R.ShowMode(classFile, entry) == "missing" and "Missing" or "Up")
+      end
+      tex:SetAlpha(look)
+      tex:Show()
+    end
+  end
+  preview:Show()
+end
+R.UpdatePreview = UpdatePreview
 
 -- Which items show (our own frames' opacity: fine in combat), and the row's chain through the ones that do (see
 -- R.Build). The buffs themselves are left to the game.
 function R.Update()
-  if not list then return end
+  if not catalogue then return end
   local area = P.areas.situational
   if area and (not rowStart or rowStart[1] ~= area) then rowStart = { area, "TOPRIGHT", 0, 0 } end
   local at = area and rowStart
-  for _, item in ipairs(ownItems) do
-    if at then Moved(pcall(Place, item.anchor, at)) end
-    local active = item.active(fighting)
-    if item.onActive then item.onActive(active) end  -- an item that shows by its own frame's opacity (the seal)
-    if active then at = item.edge end
-  end
-  local resting = P:Get("reminders.hideResting") and Resting()
-  for _, slot in ipairs(slots) do
-    local reminder = slot.reminder
-    local show, hiddenBy = true, nil
-    local when = When(reminder)
-    if when == "combat" then
-      if not InCombatWindow(reminder) then show, hiddenBy = false, "not in combat" end
-    elseif when == "out" then
-      if fighting then show, hiddenBy = false, "in combat" end
-    elseif when == "outside" and resting and not fighting then
-      -- Combat beats rest areas and campfires (a world boss pulled into Stormwind, a tiger dragged to your
-      -- campfire): in a fight every reminder counts.
-      show, hiddenBy = false, "rest area"
-    end
-    -- hiddenBy: why the slot is hidden, for the debug companion ("rest area", "not in combat", "condition", ...).
-    slot.hiddenBy = hiddenBy
-    if reminder.condition then
-      local answer = reminder.condition()
+  local editing = P.unlocked and true or false
+  local resting = Resting()
+  for _, place in ipairs(row) do
+    if place.own then
+      local item = ownItems[place.own]
+      if item then
+        if at then Moved(pcall(Place, item.anchor, at)) end
+        local active = item.active(fighting) and not editing
+        if item.onActive then item.onActive(active) end  -- an item that shows by its own frame's opacity (the seal)
+        if active then at = item.edge end
+      end
+    else
+      local slot = place.slot
+      local reminder = slot.reminder
+      local when, delay = When(classFile, reminder)
+      local show, hiddenBy = WhenAllows(when, delay, resting)
+      -- hiddenBy: why the item is hidden, for the debug companion ("rest area", "not in combat", "condition", ...).
+      slot.hiddenBy = hiddenBy
+      local answer = FormAllows(reminder)
+      if answer ~= nil and reminder.condition then
+        local c = reminder.condition()
+        if c == nil then answer = nil else answer = answer and c end
+      end
       if answer ~= nil then lastCondition[reminder.key] = answer end
-      if lastCondition[reminder.key] ~= true then
+      if lastCondition[reminder.key] == false then
         show = false
         slot.hiddenBy = slot.hiddenBy or "condition"
       end
-    end
-    slot.shown:SetAlpha(show and 1 or 0)
-    -- The countdown's place: one slot wide from the start of the buff's last seconds to its end (the end time read
-    -- out of combat; closed early when the buff is renewed, R.Renewed).
-    local now = GetTime()
-    local open = slot.expires ~= nil and now >= slot.expires - slot.warn and now < slot.expires
-    if slot.open ~= open then
-      slot.open = open
-      Moved(pcall(function()
-        slot.frame:ClearAllPoints()
-        if open then
-          slot.frame:SetPoint("TOPRIGHT", slot.spot, "TOPLEFT", 0, 0)
-        else
-          slot.frame:SetPoint("TOPRIGHT", slot.anchor, "TOPRIGHT", 0, 0)
+      if editing then
+        show = false
+        slot.hiddenBy = slot.hiddenBy or "editing"
+      end
+      slot.shown:SetAlpha(show and 1 or 0)
+      -- The countdown's place: one slot wide from the start of the buff's last seconds to its end (the end time
+      -- read out of combat; closed early when the buff is renewed, R.Renewed).
+      if slot.warn > 0 then
+        local now = GetTime()
+        local open = slot.expires ~= nil and now >= slot.expires - slot.warn and now < slot.expires
+        if slot.open ~= open then
+          slot.open = open
+          Moved(pcall(function()
+            slot.frame:ClearAllPoints()
+            if open then
+              slot.frame:SetPoint("TOPRIGHT", slot.spot, "TOPLEFT", 0, 0)
+            else
+              local s = slot.start
+              slot.frame:SetPoint("TOPRIGHT", s[1], s[2], s[3], s[4])
+            end
+          end))
         end
-      end))
+      end
+      if at then Moved(pcall(Place, slot.anchor, at)) end
+      if show then at = slot.edge end
     end
-    if at then Moved(pcall(Place, slot.anchor, at)) end
-    if show then at = slot.edge end
   end
+  UpdatePreview()
+end
+
+-- The opacities changed (an item's, or the area's: its items' default). Procable's own icons change now; the
+-- game's "while up" icons get theirs when built, so a new area opacity rebuilds (a moment later: this also runs
+-- from inside a build, through the layout).
+local lastAreaAlpha
+function R.ApplyAlpha()
+  for _, slot in ipairs(slots) do
+    if slot.icon then slot.icon:SetAlpha(R.Alpha(classFile, slot.reminder, "Missing")) end
+  end
+  local module = P.ClassModule and P:ClassModule()
+  if module and module.ApplyMissingAlpha then module:ApplyMissingAlpha() end
+  if module and module.UpdateOverlap then module:UpdateOverlap() end
+  UpdatePreview()
+  local alpha = R.AreaAlpha()
+  if lastAreaAlpha ~= nil and alpha ~= lastAreaAlpha and catalogue then
+    C_Timer.After(0, function() P:BuildClass() end)
+  end
+  lastAreaAlpha = alpha
 end
 
 -- When the buffs end and their last seconds start (out of combat, from ScanYourBuffs): a timer for each, so the
@@ -463,7 +801,7 @@ function R.ScheduleWindows()
   end
 end
 
--- The game gave a reminder's countdown a new buff (yours or someone else's, also in combat): its place closes at
+-- The game gave an item's countdown a new buff (yours or someone else's, also in combat): its place closes at
 -- once; the new end time is read after the fight.
 function R.Renewed(item)
   if item.expires == nil then return end
@@ -474,7 +812,7 @@ function R.Renewed(item)
   if not P.InCombat() then C_Timer.After(0, function() R.Scan(true) end) end
 end
 
--- The square of a reminder's icon, for a module's own widget in the same place; and the choices you know (in the
+-- The square of an item's icon, for a module's own widget in the same place; and the choices you know (in the
 -- list's order).
 function R.SlotFrame(key)
   for _, slot in ipairs(slots) do
@@ -490,7 +828,12 @@ function R.Resting()
   return Resting()
 end
 
--- For the debug companion: the built slots (see R.Build), and whether you're at a campfire.
+-- Whether items on the area's "outside rest areas" are hidden here now (out of combat, resting).
+function R.HiddenByRest()
+  return R.AreaWhen() == "outside" and not fighting and Resting()
+end
+
+-- For the debug companion: the built items (see R.Build), and whether you're at a campfire.
 function R.DebugSlots()
   return slots
 end
@@ -499,11 +842,10 @@ function R.AtCampfire()
   return campfire
 end
 
--- Called by a class module once, at login. `reserved`: how many slots at the start of the situational area the
--- class uses itself (default none: the reminders start in the first slot, no empty slot).
-function R.Register(class, reminders, reserved)
-  classFile, list = class, reminders
-  firstSlot = reserved or 0
+-- Called by a class module once, at login, with its catalogue (see the top of this file).
+function R.Register(class, entries)
+  classFile, catalogue, byKey = class, entries, {}
+  for _, entry in ipairs(entries) do byKey[entry.key] = entry end
   -- Entering the world or a new zone: whether it's a dungeon or raid (for rules like Inner Fire's in dungeons).
   P:On("PLAYER_ENTERING_WORLD", function()
     ReadInstance()
@@ -515,7 +857,7 @@ function R.Register(class, reminders, reserved)
   end)
   P:On("PLAYER_UPDATE_RESTING", R.Update)
   P:On("UPDATE_SHAPESHIFT_FORM", R.Update)
-  -- Conditions about the fight (a Hunter's aspect: only with an enemy to fight; combat reminders).
+  -- Conditions about the fight (a Hunter's aspect: only with an enemy to fight).
   P:On("PLAYER_TARGET_CHANGED", R.Update)
   P:On("PLAYER_REGEN_DISABLED", function()
     fighting, refusedThisFight = true, false
@@ -524,22 +866,23 @@ function R.Register(class, reminders, reserved)
   P:On("PLAYER_REGEN_ENABLED", function()
     fighting, fightEnded = false, GetTime()
     R.Scan(true)  -- your buffs are readable again: their end times (a buff renewed in the fight)
-    -- Hide each combat reminder again when its time after the fight is up (unless a new fight started).
-    local ended = fightEnded
-    for _, reminder in ipairs(list or {}) do
-      if reminder.combat and reminder.afterCombat then
-        C_Timer.After(reminder.afterCombat + 0.05, function()
+    -- Hide each item again when its time after the fight is up (unless a new fight started).
+    local ended, delays = fightEnded, {}
+    for _, slot in ipairs(slots) do
+      local when, delay = When(classFile, slot.reminder)
+      if when == "delay" and delay and not delays[delay] then
+        delays[delay] = true
+        C_Timer.After(delay + 0.05, function()
           if fightEnded == ended and not fighting then R.Update() end
         end)
       end
     end
   end)
-  -- Campfires count as rest areas, and choices are learned from your buffs: both
-  -- readable out of combat only.
+  -- Campfires count as rest areas, and choices are learned from your buffs: both readable out of combat only.
   P:OnUnit("UNIT_AURA", "player", function() R.Scan(false) end)
 end
 
--- Reads your buffs (out of combat) and updates the slots when something changed, or always with `force` (after
+-- Reads your buffs (out of combat) and updates the items when something changed, or always with `force` (after
 -- a build: the buffs were already on you).
 function R.Scan(force)
   if P.InCombat() then
@@ -553,25 +896,5 @@ function R.Scan(force)
     R.Build()  -- a new choice: its icon (Build ends here again, with nothing new to learn)
   elseif moved or force then
     R.Update()
-  end
-end
-
--- The class page's part: one hint for the section, then per reminder a checkbox and its rebuff warning time.
-function R.Options(L, class, reminders, labels)
-  L:Text("Rebuff warning: how many seconds before the buff ends its countdown starts (0 = off).",
-    "GameFontDisableSmall")
-  for _, reminder in ipairs(reminders) do
-    local path = "classes." .. class .. ".reminders." .. reminder.key
-    local label = (labels and labels[reminder.key])
-      or P.SpellName((reminder.nameIDs or reminder.choices[1].nameIDs)[1]) or reminder.key
-    L:Check(label, nil, function()
-      local value = P:Get(path .. ".enabled")
-      return value == nil or value == true
-    end, function(on)
-      P:Set(path .. ".enabled", on)
-      P:BuildClass()
-    end)
-    L:Slider("Rebuff warning", 0, 600, 15, function() return Warn(class, reminder) end,
-      function(v) P:Set(path .. ".warn", v); P:BuildClass() end)
   end
 end

@@ -36,11 +36,21 @@ local ORDER = { "curseOfTheElements", "immolate", "corruption", "baneOfAgony", "
 local SACRIFICE = { 7812, 19438, 19440, 19441, 19442, 19443 }
 
 local DEMON_ARMOR, DEMON_SKIN = 706, 687
+-- THE SITUATIONAL ROW's items (P.Reminders), the default first: no armor on. Demon Armor or Demon Skin (either
+-- counts); its icon is the last of yours seen on you, Demon Armor before any (or Demon Skin before you learn Demon
+-- Armor). warn: the rebuff warning's default, seconds before the buff ends (about 3 minutes). Then what the player
+-- may add (the Situational editor), from the game client's tables (plan/tools/wago/selfbuffs.py).
 local REMINDERS = {
-  -- warn: the rebuff warning's default, seconds before the buff ends (Demon Armor: about 3 minutes).
-  { key = "demonArmor", nameIDs = { DEMON_ARMOR }, alsoNameIDs = { DEMON_SKIN }, warn = 180 },
-  { key = "demonSkin", settingKey = "demonArmor", nameIDs = { DEMON_SKIN }, alsoNameIDs = { DEMON_ARMOR }, warn = 180,
-    condition = function() return not P.Spells.Knows(P.SpellName(DEMON_ARMOR)) end },
+  { key = "demonArmor", default = true, special = true, warn = 180, anyChoice = true,
+    settingsHint = "Demon Armor or Demon Skin counts; the icon is the last of yours seen on you.",
+    label = function() return P.SpellName(DEMON_ARMOR) or "Demon Armor" end, choices = {
+    { key = "demonArmor", nameIDs = { DEMON_ARMOR }, alsoNameIDs = { DEMON_SKIN } },
+    { key = "demonSkin", nameIDs = { DEMON_SKIN }, alsoNameIDs = { DEMON_ARMOR } },
+  } },
+  { key = "shadowWard", show = "up", nameIDs = { 6229 } },
+  { key = "felDomination", show = "up", nameIDs = { 18708 } },
+  { key = "amplifyCurse", show = "up", nameIDs = { 18288 } },
+  { key = "unendingBreath", show = "up", nameIDs = { 5697 }, upAnyone = true },
 }
 
 local M = {}
@@ -75,6 +85,7 @@ function M:Build()
 end
 
 function M:OptionsPage(L)
+  P.Editor.Options(L)
   L:Heading("Target")
   L:Text("A row in this order that closes up: Curse of the Elements, then your damage-over-time spells. Yours "
     .. "only, unless \"From others\" is on.", "GameFontDisableSmall")
@@ -101,9 +112,7 @@ function M:OptionsPage(L)
         P:BuildClass()
       end)
   end
-  L:ArcLook("classes.WARLOCK.sacrificeReticle")  L:Heading("Reminders")
-  P.Reminders.Options(L, "WARLOCK", { REMINDERS[1] },
-    { demonArmor = (P.SpellName(DEMON_ARMOR) or "Demon Armor") .. " missing" })
+  L:ArcLook("classes.WARLOCK.sacrificeReticle")
   L:Text("Coming next: Soul Shards.", "GameFontDisableSmall")
 end
 

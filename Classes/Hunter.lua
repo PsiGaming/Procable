@@ -28,8 +28,12 @@ local LAYOUT = { row = ORDER }
 -- Huntard says Forever has no Aspect of the Viper.
 -- The icon: the last combat aspect seen on you (saved per character), Hawk before any (choices); any combat aspect
 -- clears it.
+-- Then what the player may add (the Situational editor), from the game client's tables
+-- (plan/tools/wago/selfbuffs.py).
 local REMINDERS = {
-  { key = "aspect", warn = 0, anyChoice = true, choices = {
+  { key = "aspect", default = true, special = true, warn = 0, anyChoice = true,
+    settingsHint = "Shows in combat or with an enemy targeted; Cheetah and Pack don't count.",
+    label = function() return "Combat aspect" end, choices = {
     { key = "hawk", nameIDs = { 13165, 14318, 14319, 14320, 14321, 14322, 25296 } },
     { key = "monkey", nameIDs = { 13163 } },
     { key = "wild", nameIDs = { 20043, 20190 } },
@@ -46,6 +50,8 @@ local REMINDERS = {
       if not okD or P.IsSecret(dead) then return nil end
       return not dead
     end },
+  { key = "rapidFire", show = "up", nameIDs = { 3045 } },
+  { key = "deterrence", show = "up", nameIDs = { 19263 } },
 }
 
 local M = {}
@@ -59,12 +65,10 @@ function M:Build()
 end
 
 function M:OptionsPage(L)
+  P.Editor.Options(L)
   L:Heading("Target")
   L:Text("A row in this order that closes up. Yours only, unless \"From others\" is on.", "GameFontDisableSmall")
   P.Target.Options(L, "HUNTER", SPELLS, ORDER)
-  L:Heading("Reminders")
-  P.Reminders.Options(L, "HUNTER", REMINDERS, { aspect = "No combat aspect (in combat or with an enemy targeted; "
-    .. "Cheetah and Pack don't count)" })
 end
 
 function M:Init()

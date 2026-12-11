@@ -57,12 +57,15 @@ function P:ApplyLayout()
     local area = self.areas[key]
     local scale = self:Get("areas." .. key .. ".scale")
     area:SetScale(scale)
-    area:SetAlpha(self:Get("areas." .. key .. ".alpha"))
+    -- The Situational area's opacity is its items' default: each item has its own (Reminders.lua), so the area
+    -- itself stays at full opacity and its countdowns at theirs.
+    area:SetAlpha(key == "situational" and 1 or self:Get("areas." .. key .. ".alpha"))
     area:SetSize(self:AreaSize(key))
     area:ClearAllPoints()
     area:SetPoint("CENTER", self.anchor, "CENTER", self:Get("areas." .. key .. ".x") / scale - Growth(key) / 2,
       self:Get("areas." .. key .. ".y") / scale)
   end
+  if self.Reminders and self.Reminders.ApplyAlpha then self.Reminders.ApplyAlpha() end
 end
 
 -- The Situational area's slot count changed (out of combat, from the reminders' build).
@@ -248,6 +251,10 @@ function P:SetUnlocked(on)
   self.anchor.mover:SetShown(self.unlocked)
   for _, key in ipairs(AREA_KEYS) do self.areas[key].mover:SetShown(self.unlocked) end
   self:RefreshGrid()
+  -- Edit mode: the Situational row shows previews of its items instead (Reminders.lua).
+  if self.Reminders then self.Reminders.Update() end
+  local module = self.ClassModule and self:ClassModule()
+  if module and module.UpdateOverlap then module:UpdateOverlap() end
   if self.SyncOptions then self:SyncOptions() end
 end
 

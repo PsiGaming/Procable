@@ -37,9 +37,6 @@ local SEALS = {  -- key -> one ID of the seal (any rank), to get its name
 }
 local SEAL_ORDER = { "command", "righteousness", "fury", "wisdom", "light", "crusader", "justice" }
 local COMMAND_DAMAGE = 20424  -- Seal of Command's damage effect: same name, not a seal cast
--- Divine Shield 642 / 659 / 1020 / 13874 and Divine Protection 498 / 5573 (Forever's tables: the
--- TellMeWhen list has only Divine Shield's IDs, so Divine Protection wouldn't show).
-local DIVINE_SHIELD = { 642, 659, 1020, 13874, 498, 5573 }
 
 -- TARGET AREA (P.Target): what your judged seal leaves on the target, a row that closes up like every class's,
 -- the Crusader's first (the main one; a normal row, no special place). In original Vanilla judging a
@@ -71,24 +68,48 @@ for _, aura in ipairs(AURAS) do
 end
 local M = { state = {} }  -- the module (the reminders' suggest() needs it already)
 
--- REMINDER (P.Reminders): no blessing on you. Any blessing on you clears it, from anyone
--- (anyChoice; otherwise it would want Wisdom while Might is up). Every Paladin prefers another, so its icon is the
--- last blessing of yours seen on you (the Greater one counts; saved per character), Blessing of Kings before any.
--- Forever's long blessings (the game client's tables, wago.tools wowf): Kings, Might, Wisdom and their Greater
--- versions, 60 minutes; Salvation, Light and Sanctuary don't exist on Forever. IDs: every rank of each.
+-- THE SITUATIONAL ROW's items (P.Reminders), the default list first in its order:
+--   * the seal (its own item, built here: M:Build);
+--   * Divine Shield / Divine Protection while up;
+--   * no blessing on you. Any blessing on you clears it, from anyone (anyChoice; otherwise it would want Wisdom
+--     while Might is up). Every Paladin prefers another, so its icon is the last blessing of yours seen on you (the
+--     Greater one counts; saved per character), Blessing of Kings before any. Forever's long blessings (the game
+--     client's tables, wago.tools wowf): Kings, Might, Wisdom and their Greater versions, 60 minutes; Salvation,
+--     Light and Sanctuary don't exist on Forever. IDs: every rank of each;
+--   * no aura of yours on: in combat only by default; any of your auras clears it (anyChoice; another Paladin's on
+--     you doesn't, ownOnly); the icon is the first aura in AURAS' order you know that no other Paladin in your
+--     group runs (M:SuggestedAura), so Devotion when nobody runs one. Auras don't end, so no countdown.
+-- Then what the player may add (the Situational editor), from the game client's tables
+-- (plan/tools/wago/selfbuffs.py).
 local REMINDERS = {
-  { key = "blessing", warn = 180, anyChoice = true, choices = {
+  { key = "seal", own = true, special = true, default = true, enabledPath = "classes.PALADIN.seal.enabled",
+    settingsHint = "The Seal section on this page: when it shows, its opacities, size, countdown and sounds.",
+    label = function() return "Seal" end,
+    icon = function() return M:SealIcon() end,
+    previewAlpha = function() return M:SealPreviewAlpha() end,
+    known = function()
+      for _, set in pairs(M:SealIDs()) do if next(set) then return true end end
+      return false
+    end },
+  -- Divine Shield 642 / 659 / 1020 / 13874 and Divine Protection 498 / 5573 (Forever's tables: the TellMeWhen
+  -- list has only Divine Shield's IDs, so Divine Protection wouldn't show).
+  { key = "divineShield", show = "up", default = true, enabledPath = "classes.PALADIN.divineShield.enabled",
+    nameIDs = { 642, 659, 1020, 13874 }, alsoNameIDs = { 498, 5573 } },
+  { key = "blessing", special = true, default = true, warn = 180, anyChoice = true,
+    settingsHint = "Any blessing on you counts; the icon is the last of yours seen on you.",
+    label = function() return "Blessing" end, choices = {
     { key = "kings", nameIDs = { 20217 }, alsoNameIDs = { 25898 } },
     { key = "might", nameIDs = { 19740, 19834, 19835, 19836, 19837, 19838, 25291 }, alsoNameIDs = { 25782, 25916 } },
     { key = "wisdom", nameIDs = { 19742, 19850, 19852, 19853, 19854, 25290 }, alsoNameIDs = { 25894, 25918 } },
   } },
-  -- No aura of yours on: in combat only; any of your auras clears it (anyChoice; another
-  -- Paladin's on you doesn't, ownOnly); the icon is the first aura in AURAS' order you know that no other Paladin in
-  -- your group runs (M:SuggestedAura), so Devotion when nobody runs one. Auras don't end, so no countdown.
-  -- When it shows is a setting: in combat only (the default), or also out of combat except in rest areas.
-  { key = "aura", warn = 0, ownOnly = true, anyChoice = true, choices = AURAS,
-    combat = function() return P:Get("classes.PALADIN.reminders.aura.when") ~= "outside" end,
+  { key = "aura", special = true, default = true, warn = 0, ownOnly = true, anyChoice = true, choices = AURAS,
+    defaultWhen = "combat", settingsHint = "The Aura section on this page: the group check and its \"switch\" icon.",
+    label = function() return "Aura" end,
     suggest = function() return M:SuggestedAura() end },
+  { key = "blessingOfFreedom", show = "up", nameIDs = { 1044 }, upAnyone = true },
+  { key = "holyShield", show = "up", nameIDs = { 20925, 20927, 20928 } },
+  { key = "divineFavor", show = "up", nameIDs = { 20216 } },
+  { key = "righteousFury", nameIDs = { 25780 } },
 }
 local DEFAULT_DURATION = 30
 local YELLOW = { 1, 0.82, 0 }
@@ -159,21 +180,25 @@ end
 -- The "missing" sound (the icon is the game's, see the top of this file).
 function M:MissingAlert()
   if P.InCombat() and self:SealMissing() and P:Get("classes.PALADIN.seal.sound") then
+    P:Debug("sound", { what = "seal missing", combat = true })
     P:PlaySound(P:Get("classes.PALADIN.seal.missingSound"), "missing")
   end
 end
 
--- Schedules the refresh sound and the "missing" switch for the current seal.
+-- Schedules the refresh sound and the "missing" switch for the current seal, whenever the seal is on screen (in a
+-- fight, in the wait after it, outside rest areas: the sound follows what you see; a fight ending no longer
+-- silences a countdown still showing). The "missing" sound stays in combat only.
 function M:Schedule()
   CancelTimers()
   local expires = self.state.expires
-  if not expires or not P.InCombat() then return end
+  if not expires or not self:SealShown(P.InCombat()) then return end
   local now = GetTime()
   local warnAt = expires - P:Get("classes.PALADIN.seal.threshold")
   if warnAt > now then
     timers.warn = C_Timer.NewTimer(warnAt - now, function()
       timers.warn = nil
-      if P.InCombat() and P:Get("classes.PALADIN.seal.sound") and not M:SealMissing() then
+      if M:SealShown(P.InCombat()) and P:Get("classes.PALADIN.seal.sound") and not M:SealMissing() then
+        P:Debug("sound", { what = "seal refresh", combat = P.InCombat() or nil })
         P:PlaySound(P:Get("classes.PALADIN.seal.refreshSound"), "refresh")
       end
     end)
@@ -242,9 +267,9 @@ local lingerUntil, lingerTimer
 
 function M:Linger()
   if lingerTimer then lingerTimer:Cancel() end
-  local delay = P:Get("classes.PALADIN.seal.delay")
-  lingerUntil = GetTime() + delay
-  lingerTimer = C_Timer.NewTimer(delay + 0.05, function()
+  local _, delay = self:SealWhen()
+  lingerUntil = GetTime() + (delay or 0)
+  lingerTimer = C_Timer.NewTimer((delay or 0) + 0.05, function()
     lingerTimer = nil
     P.Reminders.Update()
   end)
@@ -255,13 +280,27 @@ function M:Lingering()
   return lingerUntil ~= nil and GetTime() < lingerUntil
 end
 
+-- When the seal shows: its own choice ("combat", "delay" with its delay, "outside"), or "default" (the
+-- Situational area's, which may also be "out" or "always").
+function M:SealWhen()
+  local when = P:Get("classes.PALADIN.seal.when") or "combat"
+  local delay = P:Get("classes.PALADIN.seal.delay")
+  if when == "default" then
+    when, delay = P.Reminders.AreaWhen(), P.Reminders.AreaDelay()
+  end
+  if type(delay) ~= "number" then delay = P.Reminders.AreaDelay() end
+  return when, delay
+end
+
 -- Whether the seal's place shows (its square in the Situational row, the countdown and the no-seal icon in it):
--- always in a fight; out of combat with "outside rest areas" (not in a city, an inn or at a campfire), or with
--- "in combat, then a delay" while the wait after the fight runs.
+-- always in a fight (unless "out of combat only"); out of combat with "outside rest areas" (not in a city, an inn
+-- or at a campfire), "always", "out of combat only", or "in combat, then a delay" while the wait after the fight
+-- runs.
 function M:SealShown(fighting)
   if not self.sealContainer then return false end
-  if fighting then return true end
-  local when = P:Get("classes.PALADIN.seal.when")
+  local when = self:SealWhen()
+  if when == "out" then return not fighting end
+  if fighting or when == "always" then return true end
   if when == "delay" then return self:Lingering() end
   return when == "outside" and not P.Reminders.Resting()
 end
@@ -273,22 +312,28 @@ function M:Build()
   P:Call("aura overlap warning", function() self:BuildOverlap() end)
   local area = P.areas.situational
   local size = P:Get("iconSize")
-  -- The holder shows by its opacity, when M:SealShown says (set by P.Reminders.Update through M:RowItems): the
-  -- countdown and the missing icon are inside it. It's the Situational row's first item (the place nearest you;
-  -- P.Reminders places it).
-  if not self.holder then self.holder = CreateFrame("Frame", nil, area) end
+  -- The seal's square (holder: the countdown and the missing icon are inside it) at its place in the Situational
+  -- row (P.Reminders places it), inside a plain frame over the area whose opacity shows it, when M:SealShown says
+  -- (set by P.Reminders.Update through M:RowItems), as every row item's `shown`. The holder hangs from the item
+  -- before it and the next item from it, so it opts out of untrusted layout scripts like the row's other frames
+  -- (a plain frame hung from them: "Anchoring disallowed ... UntrustedLayoutScriptExecution").
+  if not self.sealShown then
+    self.sealShown = CreateFrame("Frame", nil, area)
+    self.sealShown:SetAllPoints(area)
+  end
+  if not self.holder then
+    self.holder = CreateFrame("Frame", nil, self.sealShown, "DisableUntrustedLayoutScriptsTemplate")
+  end
   self.holder:SetSize(size, size)
 
   local ids = self:SealIDs()
   for key, set in pairs(ids) do P:Track("seal", key, set) end
-  P:Track("situational", "divineShield", P.IdSet(DIVINE_SHIELD))
 
   -- Blizzard's displays are only rebuilt when something they depend on changed (SPELLS_CHANGED fires often,
   -- and every rebuild creates new displays).
   local parts = { tostring(P:Get("classes.PALADIN.seal.enabled")), tostring(P:Get("classes.PALADIN.seal.threshold")),
-    tostring(P:Get("classes.PALADIN.seal.activeAlpha")), tostring(P:Get("classes.PALADIN.seal.activeScale")),
-    tostring(P:Get("classes.PALADIN.divineShield.enabled")), tostring(size), tostring(P:Get("rowSpacing")),
-    tostring(P:Get("swipe")) }
+    tostring(self:ActiveSealAlpha()), tostring(P:Get("classes.PALADIN.seal.activeScale")),
+    tostring(size), tostring(P:Get("rowSpacing")), tostring(P:Get("swipe")) }
   for _, key in ipairs(SEAL_ORDER) do
     local list = {}
     for id in pairs(ids[key] or {}) do list[#list + 1] = id end
@@ -322,8 +367,7 @@ function M:Build()
         if self.sealContainer then
           P.Auras.AddCountdownSlot(self.sealContainer, "procable_seal_" .. key, "HELPFUL|PLAYER", set, self.holder,
             size, window, P.SpellIcon(first) or 134400, YELLOW[1], YELLOW[2], YELLOW[3],
-            { iconAlpha = P:Get("classes.PALADIN.seal.activeAlpha"),
-              iconScale = P:Get("classes.PALADIN.seal.activeScale") })
+            { iconAlpha = self:ActiveSealAlpha(), iconScale = P:Get("classes.PALADIN.seal.activeScale") })
         end
       end
     end
@@ -340,44 +384,53 @@ function M:Build()
     end
   end
 
-  -- Divine Shield and Divine Protection: the Situational row's second item (after the seal) while up, taking no
-  -- place otherwise (next after the seal in priority, and the row closes up).
-  P.Auras.Clear(self.shieldContainer)
-  self.shieldContainer = nil
-  if P:Get("classes.PALADIN.divineShield.enabled") then
-    if not self.shieldHolder then
-      self.shieldHolder = CreateFrame("Frame", nil, area, "DisableUntrustedLayoutScriptsTemplate")
-    end
-    self.shieldHolder:SetSize(1, 1)
-    self.shieldContainer = P.Auras.AddRowIcon("player", self.shieldHolder, "procable_divine_shield",
-      "HELPFUL|PLAYER", P.IdSet(DIVINE_SHIELD), size, P:Get("rowSpacing"))
-  end
-
   self:ApplyMissingAlpha()
   self:RowItems()
   self:ReadSeal()
 end
 
--- The no-seal icon's own opacity (a setting; the icon is Procable's texture, so it may change at any time).
-function M:ApplyMissingAlpha()
-  if self.missingIcon then self.missingIcon:SetAlpha(P:Get("classes.PALADIN.seal.missingAlpha")) end
+-- The seal's opacities: its own (a number), or "default" (the Situational area's). The no-seal icon is Procable's
+-- texture, so its opacity may change at any time; the active icon's is set when built.
+local function SealAlpha(field)
+  local value = P:Get("classes.PALADIN.seal." .. field)
+  if type(value) ~= "number" then return P.Reminders.AreaAlpha() end
+  return value
 end
 
--- The Situational row's first items (P.Reminders: the row): the seal, its place always in combat and none out of
--- combat (nothing of it shows then); then Divine Shield / Divine Protection, a place only while up.
+function M:ActiveSealAlpha()
+  return SealAlpha("activeAlpha")
+end
+
+function M:MissingSealAlpha()
+  return SealAlpha("missingAlpha")
+end
+
+function M:ApplyMissingAlpha()
+  if self.missingIcon then self.missingIcon:SetAlpha(self:MissingSealAlpha()) end
+end
+
+-- For the editor and the edit-mode preview: the no-seal icon and its opacity.
+function M:SealIcon()
+  return NO_SEAL_ICON
+end
+
+function M:SealPreviewAlpha()
+  return self:MissingSealAlpha()
+end
+
+-- The seal's item in the Situational row (P.Reminders: the row, at its place in the player's list): its place
+-- whenever M:SealShown says (always in combat), none otherwise (nothing of it shows then).
 function M:RowItems()
   local spacing = P:Get("rowSpacing")
-  local items = {}
-  if self.holder then
-    items[#items + 1] = { anchor = self.holder, edge = { self.holder, "TOPLEFT", -spacing, 0 },
+  -- Hidden unless the row shows it (off, or not in the player's list: the row never asks).
+  if self.sealShown then self.sealShown:SetAlpha(0) end
+  if self.holder and self.sealContainer then
+    P.Reminders.SetOwnItem("seal", { anchor = self.holder, edge = { self.holder, "TOPLEFT", -spacing, 0 },
       active = function(fighting) return M:SealShown(fighting) end,
-      onActive = function(on) M.holder:SetAlpha(on and 1 or 0) end }
+      onActive = function(on) M.sealShown:SetAlpha(on and 1 or 0) end })
+  else
+    P.Reminders.SetOwnItem("seal", nil)
   end
-  if self.shieldContainer then
-    items[#items + 1] = { anchor = self.shieldHolder, edge = { self.shieldContainer, "TOPLEFT", 1, 0 },
-      active = function() return true end }
-  end
-  P.Reminders.SetOwnItems(items)
 end
 
 ---------------------------------------------------------------------------
@@ -513,14 +566,16 @@ function M:UpdateOverlap()
   if not f or not self.overlapShown then return end
   local show = P:Get("classes.PALADIN.auraOverlap.enabled") ~= false and group.overlap
     and P.Reminders.SlotFrame("aura") ~= nil and (IsInGroup and IsInGroup() or false)
-  if show and not P.InCombat() and P:Get("reminders.hideResting") and P.Reminders.Resting() then show = false end
+  if show and (P.Reminders.HiddenByRest() or P.unlocked) then show = false end
   if show then
     local wanted = self:SuggestedAura()
     for _, aura in ipairs(AURAS) do
       if aura.key == wanted then f.icon:SetTexture(P.SpellIcon(aura.nameIDs[1]) or 134400) end
     end
   end
-  self.overlapShown:SetAlpha(show and 1 or 0)
+  -- At the aura item's own "while missing" opacity (the Situational area's by default).
+  local entry = P.Reminders.Entry("aura")
+  self.overlapShown:SetAlpha(show and entry and P.Reminders.Alpha("PALADIN", entry, "Missing") or 0)
 end
 
 -- Out of combat, a moment after things change (many aura events come at once in a group).
@@ -551,7 +606,7 @@ end
 ---------------------------------------------------------------------------
 
 function M:Init()
-  P.Reminders.Register("PALADIN", REMINDERS, 2)  -- the seal and Divine Shield have the first two slots
+  P.Reminders.Register("PALADIN", REMINDERS)
   -- Auras in a group: rescan out of combat when auras or the group change (also after a fight).
   P:On("UNIT_AURA", function() M:QueueGroupScan() end)
   P:On("GROUP_ROSTER_UPDATE", function() M:QueueGroupScan() end)
@@ -569,7 +624,8 @@ function M:Init()
   P:On("PLAYER_REGEN_ENABLED", function()
     CancelTimers()
     M:ReadSeal()
-    if P:Get("classes.PALADIN.seal.when") == "delay" then M:Linger() end
+    if M:SealWhen() == "delay" then M:Linger() end
+    M:Schedule()  -- the seal may still be on screen (the wait after the fight, outside rest areas)
   end)
   -- New ranks or talents: rebuild (out of combat; P:BuildClass waits for the fight to end).
   P:On("SPELLS_CHANGED", function() P:BuildClass() end)
@@ -581,40 +637,43 @@ end
 ---------------------------------------------------------------------------
 
 function M:OptionsPage(L)
+  P.Editor.Options(L)
+  local seal = "classes.PALADIN.seal."
   L:Heading("Seal")
   L:Text("With no seal up, a seal icon shows in black and white; with a seal up, your seal's icon (if its opacity "
     .. "is above 0), and in its last seconds a yellow countdown.", "GameFontDisableSmall")
   L:Choice("Track your seal", {
+    { key = "default", label = "Default (the Situational area's)" },
     { key = "combat", label = "In combat only" },
     { key = "delay", label = "In combat, then a delay" },
     { key = "outside", label = "Outside rest areas" },
     { key = "off", label = "Off" },
   }, function()
-    if P:Get("classes.PALADIN.seal.enabled") == false then return "off" end
-    return P:Get("classes.PALADIN.seal.when") or "combat"
+    if P:Get(seal .. "enabled") == false then return "off" end
+    return P:Get(seal .. "when") or "delay"
   end, function(key)
-    P:Set("classes.PALADIN.seal.enabled", key ~= "off")
-    if key ~= "off" then P:Set("classes.PALADIN.seal.when", key) end
+    P:Set(seal .. "enabled", key ~= "off")
+    if key ~= "off" then P:Set(seal .. "when", key) end
     P:BuildClass()
   end)
   L:Text("Outside rest areas: also out of combat, but not in cities, inns or at a campfire; always in combat.",
     "GameFontDisableSmall")
-  L:Slider("Delay after combat (seconds)", 5, 300, 5, function() return P:Get("classes.PALADIN.seal.delay") end,
-    function(v) P:Set("classes.PALADIN.seal.delay", v) end)
+  L:DefaultSlider("Delay after combat (seconds)", 5, 300, 5, seal .. "delay", P.Reminders.AreaDelay,
+    function() P.Reminders.Update() end)
   L:Text("In combat, then a delay: the seal stays this long after a fight; casting a seal or a new fight in that "
     .. "time starts it again.", "GameFontDisableSmall")
-  L:Slider("Active seal opacity", 0, 1, 0.05, function() return P:Get("classes.PALADIN.seal.activeAlpha") end,
-    function(v) P:Set("classes.PALADIN.seal.activeAlpha", v); P:BuildClass() end)
+  L:DefaultSlider("Active seal opacity", 0, 1, 0.05, seal .. "activeAlpha", P.Reminders.AreaAlpha,
+    function() P:BuildClass() end)
   L:Text("Your seal's own icon while it's up (0 = not shown). Its last seconds' countdown is always at full opacity.",
     "GameFontDisableSmall")
-  L:Slider("Active seal size", 0.25, 1, 0.05, function() return P:Get("classes.PALADIN.seal.activeScale") end,
-    function(v) P:Set("classes.PALADIN.seal.activeScale", v); P:BuildClass() end)
+  L:Slider("Active seal size", 0.25, 1, 0.05, function() return P:Get(seal .. "activeScale") end,
+    function(v) P:Set(seal .. "activeScale", v); P:BuildClass() end)
   L:Text("The same icon's size, centred in its place (1 = the full place). Its last seconds' countdown is always "
     .. "full size.", "GameFontDisableSmall")
-  L:Slider("Missing seal opacity", 0.1, 1, 0.05, function() return P:Get("classes.PALADIN.seal.missingAlpha") end,
-    function(v)
-      P:Set("classes.PALADIN.seal.missingAlpha", v)
+  L:DefaultSlider("Missing seal opacity", 0.1, 1, 0.05, seal .. "missingAlpha", P.Reminders.AreaAlpha,
+    function()
       M:ApplyMissingAlpha()
+      P.Reminders.UpdatePreview()
     end)
   L:Slider("Countdown from (seconds)", 1, 10, 1, function() return P:Get("classes.PALADIN.seal.threshold") end,
     function(v) P:Set("classes.PALADIN.seal.threshold", v); P:BuildClass() end)
@@ -629,23 +688,10 @@ function M:OptionsPage(L)
   L:Text("What your judged seal leaves on the target: a row in this order that closes up. Yours only, unless "
     .. "\"From others\" is on.", "GameFontDisableSmall")
   P.Target.Options(L, "PALADIN", JUDGEMENTS, JUDGEMENT_ORDER)
-  L:Heading("Situational")
-  -- One label for both (like "Demon Armor missing", which counts Demon Skin too).
-  L:Check(P.SpellName(642) or "Divine Shield", "Shown in the situational area, next to the seal, while it's up "
-    .. "(" .. (P.SpellName(498) or "Divine Protection") .. " too).",
-    function() return P:Get("classes.PALADIN.divineShield.enabled") end,
-    function(on) P:Set("classes.PALADIN.divineShield.enabled", on); P:BuildClass() end)
-  L:Heading("Reminders")
-  P.Reminders.Options(L, "PALADIN", REMINDERS, { blessing = "Blessing missing (any counts; shows the last of yours on you, "
-    .. (P.SpellName(20217) or "Blessing of Kings") .. " to start)",
-    aura = "No aura (suggests the first free one: Devotion, Retribution, Concentration, Frost, Shadow, Fire)" })
-  L:Choice("No aura shows", {
-    { key = "combat", label = "In combat only" },
-    { key = "outside", label = "Outside rest areas" },
-  }, function() return P:Get("classes.PALADIN.reminders.aura.when") or "combat" end,
-    function(key) P:Set("classes.PALADIN.reminders.aura.when", key); P.Reminders.Update() end)
-  L:Text("Outside rest areas: also out of combat, but not in cities, inns or at a campfire; always in combat.",
-    "GameFontDisableSmall")
+  L:Heading("Aura")
+  L:Text("The \"Aura\" item (Situational): no aura of yours on. Its icon suggests the first aura no other Paladin "
+    .. "in your group runs: Devotion, Retribution, Concentration, Frost, Shadow, Fire. When it shows: its "
+    .. "settings in the Situational bar above (in combat only by default).", "GameFontDisableSmall")
   L:Check("Same aura as another Paladin in your group", "Your aura is also another Paladin's in your group: its "
     .. "icon shows the first aura in the order above that no other Paladin runs, pulsing, with \"switch\". Seen out "
     .. "of combat (Forever hides who cast an aura in combat); the last answer stays through a fight.",

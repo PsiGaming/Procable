@@ -191,8 +191,9 @@ end
 -- The swipe (the dark clock sweep) only when the "swipe" setting is on (off by default); without it no cooldown
 -- frame is made at all. Modules put P:Get("swipe") in their signatures so a change rebuilds the displays.
 -- `width` (optional): a button wider than its icon (the Situational row: the gap to the next icon is part of the
--- button); the icon sits in its right `size` x `size`.
-local function StyleIcon(button, size, width)
+-- button); the icon sits in its right `size` x `size`. `alpha` (optional): the icon's own opacity (set here, while
+-- the button may still be changed; the seconds and stacks stay at full opacity).
+local function StyleIcon(button, size, width, alpha)
   pcall(button.EnableMouse, button, false)
   if size then pcall(button.SetSize, button, width or size, size) end
   HideDefaultIcon(button)
@@ -204,6 +205,7 @@ local function StyleIcon(button, size, width)
     icon:SetAllPoints()
   end
   icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  if alpha then icon:SetAlpha(alpha) end
   pcall(button.SetIcon, button, icon)
   if P:Get("swipe") then
     local cooldown = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
@@ -384,8 +386,9 @@ end
 -- hanging from `anchor`'s top right corner by that corner only, so Blizzard sizes it from its one group and it grows
 -- left. Up: `size` + `spacing` + 1 wide (the icon in its right part, the gap to the next icon on its left); down: an
 -- empty layout, 1 x 1. The row's next item hangs from the container's top left corner, 1 to the right, so it sits
--- exactly one slot further left while the aura is up and in this item's place while it isn't. Returns the container.
-function A.AddRowIcon(unit, anchor, key, filter, idSet, size, spacing)
+-- exactly one slot further left while the aura is up and in this item's place while it isn't. `alpha` (optional):
+-- the icon's own opacity. Returns the container.
+function A.AddRowIcon(unit, anchor, key, filter, idSet, size, spacing, alpha)
   local ok, container = pcall(CreateFrame, "AuraContainer", nil, anchor, "CustomAuraContainerTemplate")
   if not ok or not container or not container.AddAuraGroup then
     P:Print("Blizzard's aura display isn't available on this client; auras can't be shown.")
@@ -400,7 +403,7 @@ function A.AddRowIcon(unit, anchor, key, filter, idSet, size, spacing)
   local width = size + spacing + 1
   local added, err = pcall(container.AddAuraGroup, container, key, filter, {
     maxFrameCount = 1,
-    initializeFrame = function(b) P:Call("row icon " .. key, StyleIcon, b, size, width) end,
+    initializeFrame = function(b) P:Call("row icon " .. key, StyleIcon, b, size, width, alpha) end,
     candidateFilters = { includeSpellIDs = idSet },
     layout = { elementWidth = width, elementHeight = size },
   })

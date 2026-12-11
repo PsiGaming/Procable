@@ -46,20 +46,19 @@ end
 local icons = {}
 local function Show()
   wipe(icons)
-  if M.holder and rawget(M.holder, "alpha") > 0 and M.sealContainer then
+  if M.holder and rawget(M.sealShown, "alpha") > 0 and M.sealContainer then
     icons[#icons + 1] = { "seal", Right(M.holder) }
-  end
-  if M.shieldContainer and up.divineShield then
-    icons[#icons + 1] = { "divineShield", Right(M.shieldContainer) }
-  end
-  if M.selfContainer and up.frenzied then
-    icons[#icons + 1] = { "frenzied", Right(M.selfContainer) }
   end
   for _, s in ipairs(P.Reminders.DebugSlots()) do
     local key = s.reminder.key
     if rawget(s.shown, "alpha") > 0 then
-      if up[key] and s.open then icons[#icons + 1] = { key .. " (countdown)", Right(s.spot) }
-      elseif not up[key] then icons[#icons + 1] = { key, Right(s.frame) } end
+      -- "While up" items (Divine Shield, Frenzied Regeneration): the game's row icon while up.
+      if s.upContainer and up[key] then icons[#icons + 1] = { key, Right(s.upContainer) } end
+      -- Missing items: the missing icon, or the countdown in its place.
+      if s.container then
+        if up[key] and s.open then icons[#icons + 1] = { key .. " (countdown)", Right(s.spot) }
+        elseif not up[key] then icons[#icons + 1] = { key, Right(s.frame) } end
+      end
     end
   end
   table.sort(icons, function(a, b) return a[2] > b[2] end)
@@ -73,14 +72,14 @@ local function Setup()
   for _, s in ipairs(P.Reminders.DebugSlots()) do
     local key, margin = s.reminder.key, spacing / 2
     if s.container then widthOf[s.container] = function() return up[key] and size + 1 + 2 * margin or 1 end end
+    if s.upContainer then widthOf[s.upContainer] = function() return up[key] and size + spacing + 1 or 1 end end
   end
-  if M.shieldContainer then widthOf[M.shieldContainer] = function() return up.divineShield and size + spacing + 1 or 1 end end
-  if M.selfContainer then widthOf[M.selfContainer] = function() return up.frenzied and size + spacing + 1 or 1 end end
 end
 Setup()
 
+-- The missing-buff items (the "while up" ones are tested by name below).
 local order = {}
-for _, s in ipairs(P.Reminders.DebugSlots()) do order[#order + 1] = s.reminder.key end
+for _, s in ipairs(P.Reminders.DebugSlots()) do if s.container then order[#order + 1] = s.reminder.key end end
 print(CLASS, "row order after the class's own items:", table.concat(order, ", "))
 print("slot = " .. (size + spacing) .. "; out of combat, nothing up:", Show())
 for _, key in ipairs(order) do up[key] = true end

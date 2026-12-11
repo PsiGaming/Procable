@@ -1,14 +1,20 @@
--- The Paladin seal's "Track your seal" setting (in combat only / outside rest areas / off), the no-seal icon's own
+-- The Paladin seal's "Track your seal" setting (in combat, then a delay (the default) / in combat only / outside
+-- rest areas / off), the active seal icon's opacity and size, the no-seal icon's own
 -- opacity, and the Situational area hiding on a flight path (any class; run as PALADIN).
 local P = NS
 local M = P:ClassModule()
 local function fire(event, ...) for _, f in ipairs(REGISTERED) do if rawget(f, "events")[event] then FIRE(f, "OnEvent", event, ...) end end end
 fire("ADDON_LOADED", "Procable"); fire("PLAYER_LOGIN"); fire("PLAYER_ENTERING_WORLD")
 local function rebuild() P:BuildClass(); ADVANCE(NOW + 1) end
-local function seal() return M.holder and M.holder.alpha or "none" end
+local function seal() return M.sealShown and M.sealShown.alpha or "none" end
 local function fight(on) INCOMBAT = on; fire(on and "PLAYER_REGEN_DISABLED" or "PLAYER_REGEN_ENABLED") end
 
-print("default (in combat only): out of combat", seal()); fight(true); print("  in combat", seal()); fight(false)
+print("default (in combat, then a delay): out of combat", seal()); fight(true); print("  in combat", seal())
+fight(false); print("  fight ended", seal())
+ADVANCE(NOW + 46); print("  46 s later", seal())
+
+P:Set("classes.PALADIN.seal.when", "combat"); rebuild()
+print("in combat only: out of combat", seal()); fight(true); print("  in combat", seal()); fight(false)
 print("  out of combat again", seal())
 
 P:Set("classes.PALADIN.seal.when", "outside"); rebuild()

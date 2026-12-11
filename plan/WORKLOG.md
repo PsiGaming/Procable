@@ -2,6 +2,16 @@
 
 What was done and released when. Newest first. The current design is in `DESIGN.md`; this file is history.
 
+## 2026-12-11: `0.1-test.21` published (the Situational editor, seal sounds, seal delay the default)
+
+**Released:** `v0.1-test.21` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release. A separate commit before it, "Comment cleanup" (no version): dates and "the author" out of code comments, plan docs no longer pointing at private notes.
+
+- **The Situational editor** (DESIGN.md §11c; the author moved customization ahead of finishing classes): every class's Situational items are one list the player edits on the class page: a bar of 20 px icons (drag to reorder, right-click for the item's settings, "+" adds from the class's list, "Reset to the default list"); per item on / off, show while up / when missing / both, rebuff warning, when it shows (with the after-combat delay), forms (Druid, Priest), opacity; "Default" follows the Situational area's own opacity, "when" and delay (Layout page; "Hide in rest areas" folded into it). Special items marked gold. Edit mode (unlocked) shows previews. The Add lists come from the game client's tables (`plan/tools/wago/selfbuffs.py`; e.g. the Druid's Regrowth, the Mage's Mana Shield).
+- **Seal sounds** (from the author's 2026-12-11 debug file: 22 of 31 seal warnings fell after the fight, in the delay window, where the sound was cancelled): the "about to run out" sound now plays whenever the seal is on screen; the "missing" one stays combat-only. Debug: `sound` entries.
+- **Paladin: "In combat, then a delay" is the default** for "Track your seal" (2026-12-01, the author, after trying it in test.20). The seal's choices gained "Default" (the area's), its delay and missing opacity default to the area's.
+- Before / after: every scenario's output for all six classes was saved first and compared after; every difference explained (new item names: Divine Shield, Frenzied Regeneration, Demon Armor / Skin merged; positions identical in `row.lua`). Two bugs found and fixed on the way (the seal's frame anywhere but first; the swipe setting not rebuilding row icons).
+- Tests: new `editor.lua` (any class: list, Add list, panels, move / remove / add / reset, edit mode; DRUID: Regrowth added, moved, "both", forms, when / delay, opacities; PALADIN: the seal moved and removed, its sounds in the delay window); `row.lua`, `debug.lua`, `seal.lua`, `paladin.lua` follow the new structure.
+
 ## 2026-11-30: `0.1-test.20` published (major CC slots, seal size and delay, depleted opacity, areas at 80 %)
 
 **Released:** `v0.1-test.20` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release.

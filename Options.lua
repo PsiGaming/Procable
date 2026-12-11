@@ -364,6 +364,41 @@ local function NewLayout(frame, refresh, x, y, width)
   end
 
   -- Runs `fn` whenever the page re-reads the settings (e.g. to enable or dim controls).
+  -- A setting that can follow the Situational area's ("default") or have its own number: a "Default" checkbox
+  -- (ticked: follow; unticked: its own, starting at the area's value) and a slider (moving it sets its own).
+  -- areaValue(): the area's value; onChange(): after any change.
+  function L:DefaultSlider(label, minValue, maxValue, step, path, areaValue, onChange)
+    self:Check(label .. ": Default", "Ticked: follows the Situational area's setting (Layout page). Unticked, or "
+      .. "the slider moved: this one's own.",
+      function() return type(P:Get(path)) ~= "number" end,
+      function(on)
+        P:Set(path, on and "default" or areaValue())
+        if onChange then onChange() end
+      end)
+    return self:Slider(label, minValue, maxValue, step,
+      function()
+        local value = P:Get(path)
+        if type(value) ~= "number" then value = areaValue() end
+        return value
+      end,
+      function(v)
+        P:Set(path, v)
+        if onChange then onChange() end
+      end)
+  end
+
+  -- A control of its own: build(frame, x, y, width) makes it at the current place and returns its refresh
+  -- function (or nil); it takes `height`.
+  function L:Custom(height, build)
+    self:EndRow()
+    local fn = build(frame, self.x, self.y, self.width)
+    if fn then
+      refresh[#refresh + 1] = fn
+      fn()
+    end
+    self.y = self.y - height
+  end
+
   function L:OnRefresh(fn)
     refresh[#refresh + 1] = fn
   end
@@ -421,6 +456,8 @@ local function NewLayout(frame, refresh, x, y, width)
 
   return L
 end
+-- For the Situational editor's settings panel (Editor.lua): the same controls in a frame of its own.
+P.NewOptionsLayout = NewLayout
 
 local function RefreshInstance(instance)
   for _, fn in ipairs(instance.refresh) do P:Call("options refresh", fn) end
@@ -482,6 +519,7 @@ function P:SyncOptions()
   for _, instance in ipairs(instances) do
     if instance.frame:IsVisible() then RefreshInstance(instance) end
   end
+  if P.Editor and P.Editor.Sync then P:Call("editor refresh", P.Editor.Sync) end
 end
 
 -- A game setting changed elsewhere (e.g. enemy nameplates with the V key): the open pages follow it.
@@ -520,12 +558,6 @@ pages[#pages + 1] = { title = "General", build = function(L)
   L:Check("Clock swipe on icons", "The dark sweep that turns around an icon as its time runs out. The seconds left "
     .. "show either way.", function() return P:Get("swipe") end,
     function(on) P:Set("swipe", on); Rebuild() end)
-  L:Heading("Reminders")
-  L:Check("Hide in rest areas", "No missing-buff reminders while you're resting: in a city or an inn, or at a "
-    .. "campfire. In combat they always show (a boss pulled into a city, a tiger dragged to your campfire). "
-    .. "In-combat reminders (Ice Barrier, Inner Fire, Shadowform) don't depend on this.",
-    function() return P:Get("reminders.hideResting") end,
-    function(on) P:Set("reminders.hideResting", on); P.Reminders.Update() end)
   -- Enemy nameplates: crowd control on enemies you don't target can only be followed through
   -- their nameplates, and the game has none while they're off (PsiLab). The game's own setting
   -- (nameplateShowEnemies, a checkbox in Blizzard's Options too; there's no standard toggle switch), changed only
@@ -582,6 +614,25 @@ pages[#pages + 1] = { title = "Layout", build = function(L)
       function(v) P:Set("areas." .. key .. ".scale", v); Relayout() end)
     L:Slider("Opacity", 0.1, 1, 0.05, function() return P:Get("areas." .. key .. ".alpha") end,
       function(v) P:Set("areas." .. key .. ".alpha", v); Relayout() end)
+    if key == "situational" then
+      -- The defaults for its items set to "Default" (each item's own: the Situational bar on the class page).
+      L:Choice("Its items show", {
+        { key = "combat", label = "In combat only" },
+        { key = "delay", label = "In combat, then a delay" },
+        { key = "outside", label = "Outside rest areas" },
+        { key = "out", label = "Out of combat only" },
+        { key = "always", label = "Always" },
+      }, function() return P.Reminders.AreaWhen() end, function(choice)
+        P:Set("areas.situational.when", choice)
+        P:Reset("reminders.hideResting")
+        P.Reminders.Update()
+      end)
+      L:Slider("Delay after combat (seconds)", 5, 300, 5, function() return P.Reminders.AreaDelay() end,
+        function(v) P:Set("areas.situational.delay", v); P.Reminders.Update() end)
+      L:Text("The opacity, \"when it shows\" and delay of every Situational item set to \"Default\" (each item's own: "
+        .. "right-click it in the Situational bar on your class page). Outside rest areas: also out of combat, but "
+        .. "not in cities, inns or at a campfire; always in combat.", "GameFontDisableSmall")
+    end
     L:Button("Reset position", nil, function() P:ResetAreaPosition(key) end)
   end
   L:Heading("Reticles")

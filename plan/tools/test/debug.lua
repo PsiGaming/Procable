@@ -68,8 +68,11 @@ local lf = log.fight[#log.fight]
 print("fight: in group", lf.inGroup, "party target aura events", lf.partyTargetAuraEvents, "party target changes", lf.partyTargetChanges, "added plate IDs plain", lf.addedPlateGUID.plain)
 local saved = 0 for _, kind in pairs(ProcableDebugDB.log) do for _, e in ipairs(kind) do for _, v in pairs(e) do if v == "Creature-1" then saved = saved + 1 end end end end
 print("IDs saved in the log:", saved)
--- layout snapshots: a followed buff (the first reminder, or the seal) with 100 s left, then gone
-local slots = P.Reminders.DebugSlots and P.Reminders.DebugSlots() or {}
+-- layout snapshots: a followed buff (the first missing-buff item, or the seal) with 100 s left, then gone
+local slots = {}
+for _, s in ipairs(P.Reminders.DebugSlots and P.Reminders.DebugSlots() or {}) do
+  if s.container then slots[#slots + 1] = s end
+end
 local module = P:ClassModule()
 if #slots == 0 and module.DebugSlots then slots = module:DebugSlots() end
 local slot = slots[1]

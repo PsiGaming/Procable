@@ -11,17 +11,31 @@
 
 local _, P = ...
 
--- In priority order (the Situational row, right to left): Ice Barrier (Frost only: the
--- talent; others don't have it, so it's skipped), your armor, then Arcane Intellect.
+-- THE SITUATIONAL ROW's items (P.Reminders), the default list first, in priority order (right to left): Ice
+-- Barrier (Frost only: the talent; others don't have it, so it's skipped), your armor, then Arcane Intellect. Then
+-- what the player may add (the Situational editor), from the game client's tables (plan/tools/wago/selfbuffs.py).
 local REMINDERS = {
-  -- In combat only, never outside (a 60 s buff); rest areas don't matter.
-  { key = "iceBarrier", nameIDs = { 11426, 13031, 13032, 13033 }, warn = 0, combat = true, short = true },
-  { key = "armor", warn = 90, anyChoice = true, choices = {
+  -- In combat only by default (a 60 s buff); rest areas don't matter.
+  { key = "iceBarrier", default = true, nameIDs = { 11426, 13031, 13032, 13033 }, warn = 0, defaultWhen = "combat",
+    short = true },
+  { key = "armor", default = true, special = true, warn = 90, anyChoice = true,
+    settingsHint = "Any armor counts; the icon is the last of yours seen on you.",
+    label = function() return "Armor" end, choices = {
     { key = "mageArmor", nameIDs = { 6117, 22782, 22783 } },
     { key = "iceArmor", nameIDs = { 7302, 7320, 10219, 10220 } },
     { key = "frostArmor", nameIDs = { 168, 7300, 7301 } },
   } },
-  { key = "arcaneIntellect", nameIDs = { 1459, 1460, 1461, 10156, 10157 }, alsoNameIDs = { 23028 }, warn = 180 },
+  { key = "arcaneIntellect", default = true, nameIDs = { 1459, 1460, 1461, 10156, 10157 }, alsoNameIDs = { 23028 },
+    warn = 180 },
+  { key = "manaShield", show = "up", nameIDs = { 1463 } },
+  { key = "fireWard", show = "up", nameIDs = { 543 } },
+  { key = "frostWard", show = "up", nameIDs = { 6143 } },
+  { key = "arcanePower", show = "up", nameIDs = { 12042 } },
+  { key = "presenceOfMind", show = "up", nameIDs = { 12043 } },
+  { key = "combustion", show = "up", nameIDs = { 11129 } },
+  { key = "clearcasting", show = "up", nameIDs = { 12536 }, known = function() return P.Spells.KnowsID(11213) end },
+  { key = "iceBlock", show = "up", nameIDs = { 11958 } },
+  { key = "slowFall", show = "up", nameIDs = { 130 } },
 }
 
 local M = {}
@@ -36,12 +50,7 @@ end
 function M:OptionsPage(L)
   L:Text("Incomplete: a first Mage setup with reminders and crowd control. Procs, target debuffs and arcs come "
     .. "later.", "GameFontDisableSmall")
-  L:Heading("Reminders")
-  P.Reminders.Options(L, "MAGE", REMINDERS, {
-    arcaneIntellect = (P.SpellName(1459) or "Arcane Intellect") .. " missing",
-    armor = "Armor missing (any counts; shows the last of yours on you, " .. (P.SpellName(6117) or "Mage Armor") .. " to start)",
-    iceBarrier = (P.SpellName(11426) or "Ice Barrier") .. " missing (Frost; in combat only)",
-  })
+  P.Editor.Options(L)
 end
 
 function M:Init()

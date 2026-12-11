@@ -24,7 +24,10 @@ P.profileDefaults = {
   -- Every area at 80 % opacity by default.
   areas = {
     target = { x = 160, y = 80, scale = 1, alpha = 0.8 },       -- your debuffs on the target, top right
-    situational = { x = -100, y = -50, scale = 1.4, alpha = 0.8 }, -- seal, Divine Shield, always-up buffs, reminders, bottom left
+    -- Seal, Divine Shield, always-up buffs, reminders, bottom left. when / delay: when its items set to "Default"
+    -- show ("combat", "delay" (in combat and `delay` seconds after), "outside" (not in rest areas out of combat),
+    -- "out", "always"); its opacity is also its items' default (Reminders.lua).
+    situational = { x = -100, y = -50, scale = 1.4, alpha = 0.8, when = "outside", delay = 45 },
     -- Your crowd control (bigger) and your slows (smaller, right below), mirroring the Target area on the left,
     -- both growing left from their right edges, which line up (to tune in game). With 40 px
     -- icons: crowd control 128 x 40 at 1.2 (right edge -83, bottom 56), slows 128 x 40 at 0.8 (right edge -83,
@@ -36,15 +39,17 @@ P.profileDefaults = {
   rowSpacing = 4,
   closingUp = true,  -- rows close up when an aura ends; off: every spell keeps its own fixed slot
   swipe = false,  -- the dark clock sweep over icons (off by default; the seconds stay)
-  reminders = { hideResting = true },  -- no missing-buff reminders in rest areas (cities, inns)
+  -- The older "Hide in rest areas" switch: off turns the Situational area's "outside" into "always" (Reminders.lua).
+  reminders = { hideResting = true },
   classes = {
     PALADIN = {
       -- when: "combat" (in combat only), "delay" (in combat and `delay` seconds after, a seal cast restarting the
-      -- wait) or "outside" (also out of combat outside rest areas); enabled = false: off.
-      -- missingAlpha: the no-seal icon's own opacity; activeAlpha: the seal's own icon while it's up (0: not shown);
-      -- activeScale: that icon's size, a share of its place (centred).
-      seal = { enabled = true, when = "combat", missingAlpha = 1, activeAlpha = 0, activeScale = 1, delay = 45, threshold = 4, sound = true, refreshSound = "default",
-        missingSound = "default" },
+      -- wait), "outside" (also out of combat outside rest areas) or "default" (the Situational area's); enabled =
+      -- false: off. missingAlpha: the no-seal icon's own opacity; activeAlpha: the seal's own icon while it's up
+      -- (0: not shown); activeScale: that icon's size, a share of its place (centred). "default" (opacities,
+      -- delay): the Situational area's.
+      seal = { enabled = true, when = "delay", missingAlpha = "default", activeAlpha = 0, activeScale = 1,
+        delay = "default", threshold = 4, sound = true, refreshSound = "default", missingSound = "default" },
       divineShield = { enabled = true },
       auraOverlap = { enabled = true },  -- same aura as another Paladin in your group
       -- When "no aura" shows: "combat" (in combat only) or "outside" (also out of combat, except in rest areas).
@@ -52,7 +57,7 @@ P.profileDefaults = {
     },
     -- Target spells (classes.<CLASS>.target.<key>) and reminders (classes.<CLASS>.reminders.<key>) default to on
     -- and "yours only" in code (Target.lua, Reminders.lua); a spell can default to "anyone's" (Curse of the Elements).
-    -- Thorns missing: in every form but caster by default; per form on the Druid page.
+    -- Thorns missing: in every form but caster by default; per form in the Situational editor.
     DRUID = { frenziedRegeneration = { enabled = true },
       reminders = { thorns = { forms = { bear = true, cat = true, moonkin = true } } } },
     -- Inner Fire's charges (20, unconfirmed for Forever) on the left arc, orange-yellow. Power Word: Shield is every class's (shieldArc below, Shield.lua).

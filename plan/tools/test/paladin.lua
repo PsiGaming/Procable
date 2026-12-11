@@ -14,10 +14,10 @@ end
 -- The missing icon itself is the game's (hidden while a seal is up); here: the timer the sounds use.
 local function missing() return tostring(M:SealMissing()) end
 print("default seal icon:", M.missingIcon.texture, "(Command known, Ret spec ->", 100000 + 20375, ")")
-print("out of combat: holder alpha", M.holder.alpha)
+print("out of combat: holder alpha", M.sealShown.alpha)
 -- enter combat with no seal
 INCOMBAT = true; fire("PLAYER_REGEN_DISABLED")
-print("combat, no seal: timer says missing", missing(), "holder alpha", M.holder.alpha, "sounds", table.concat(SOUNDS, ","))
+print("combat, no seal: timer says missing", missing(), "holder alpha", M.sealShown.alpha, "sounds", table.concat(SOUNDS, ","))
 -- cast Seal of Righteousness
 SOUNDS = {}
 fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 21084)
@@ -39,7 +39,7 @@ INCOMBAT = false
 PLAYERAURAS = { { name = "Seal of Command", spellId = 20920, duration = 30, expirationTime = NOW + 20 } }
 local slotsBefore = #SLOTS
 fire("PLAYER_REGEN_ENABLED")
-print("after combat: timer says missing", missing(), "alpha", M.holder.alpha, "learned rank 20920:", tostring(P.char.learned.seals.command[20920]), "rebuilt:", #SLOTS > slotsBefore)
+print("after combat: timer says missing", missing(), "alpha", M.sealShown.alpha, "learned rank 20920:", tostring(P.char.learned.seals.command[20920]), "rebuilt:", #SLOTS > slotsBefore)
 -- enter combat with that seal up: no missing; warn at 16 s from now
 SOUNDS = {}
 INCOMBAT = true; fire("PLAYER_REGEN_DISABLED")

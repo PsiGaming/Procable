@@ -7,8 +7,8 @@
 -- Rake, Moonfire, Insect Swarm.
 -- Faerie Fire and a Warrior's Sunder Armor: in original Vanilla they stack (different effects), so Faerie Fire is
 -- tracked on its own; not confirmed for Forever.
--- SITUATIONAL AREA: Frenzied Regeneration while it's up. REMINDERS (P.Reminders): Mark of the Wild missing (Gift of
--- the Wild counts), Thorns missing while in Bear Form (Bear is form 1).
+-- SITUATIONAL AREA (P.Reminders, by default): Frenzied Regeneration while it's up, Mark of the Wild missing (Gift
+-- of the Wild counts), Thorns missing in Bear, Cat and Moonkin Form.
 -- Name IDs: the Lacerate list, Rip 1079 and Frenzied Regeneration 22842 are from a TellMeWhen Druid profile
 -- (Forever IDs); a Warrior's Lacerate in that list never gets in, because your own spells' IDs come only from your
 -- spellbook and your own casts (P.Spells). Faerie Fire 770/778/9749/9907, Rake 1822, Moonfire 8921, Insect Swarm
@@ -40,77 +40,45 @@ local LAYOUT = {
 local ORDER = { "faerieFire", "demoralizingRoar", "demoralizingShout", "lacerate", "rip", "rake",
   "moonfire", "insectSwarm" }
 
-local FRENZIED_REGENERATION = { 22842 }
-local THORNS_FORMS = "classes.DRUID.reminders.thorns.forms."
+-- THE SITUATIONAL ROW's items (P.Reminders), the default list first in its order. Every item can be limited to
+-- forms (the shield's forms, P.Shield: no form, Bear, Cat, Moonkin; Travel / Aquatic keep the form before them):
+-- Thorns shows in Bear, Cat and Moonkin by default. warn: the rebuff warning's default, seconds before the buff
+-- ends. Then what the player may add (the Situational editor), from the game client's tables
+-- (plan/tools/wago/selfbuffs.py); "while up" ones are yours only unless upAnyone (Innervate from another Druid).
 local REMINDERS = {
-  -- warn: the rebuff warning's default, seconds before the buff ends (Thorns: about 1.5 minutes).
-  { key = "markOfTheWild", nameIDs = { 1126 }, alsoNameIDs = { 21849 }, warn = 180 },
-  -- Thorns in the forms you tick (Bear, Cat and Moonkin by default, Data.lua): the same forms as
-  -- the shield's (P.Shield: no form, Bear, Cat, Moonkin; Travel / Aquatic keep the form before them).
-  { key = "thorns", nameIDs = { 467 }, warn = 90, condition = function()
-    local form = P.Shield.CurrentForm()
-    if form == nil then return nil end  -- unknown: Reminders keeps the last answer
-    return P:Get(THORNS_FORMS .. form) == true
-  end },
+  { key = "frenziedRegeneration", show = "up", default = true, nameIDs = { 22842 },
+    enabledPath = "classes.DRUID.frenziedRegeneration.enabled" },
+  { key = "markOfTheWild", default = true, nameIDs = { 1126 }, alsoNameIDs = { 21849 }, warn = 180 },
+  { key = "thorns", default = true, nameIDs = { 467 }, warn = 90,
+    formsDefault = { bear = true, cat = true, moonkin = true } },
+  { key = "regrowth", show = "up", nameIDs = { 8936 } },
+  { key = "rejuvenation", show = "up", nameIDs = { 774 } },
+  { key = "barkskin", show = "up", nameIDs = { 22812 } },
+  { key = "dash", show = "up", nameIDs = { 1850 } },
+  { key = "naturesGrasp", show = "up", nameIDs = { 16689 } },
+  { key = "innervate", show = "up", nameIDs = { 29166 }, upAnyone = true },
+  { key = "tigersFury", show = "up", nameIDs = { 5217 } },
+  { key = "enrage", show = "up", nameIDs = { 5229 } },
+  { key = "naturesSwiftness", show = "up", nameIDs = { 17116 } },
+  { key = "abolishPoison", show = "up", nameIDs = { 2893 } },
 }
 
 local M = {}
 
 function M:Build()
   P.Target.Build(self, "DRUID", SPELLS, LAYOUT)
-
-  local size = P:Get("iconSize")
-  local name = P.Spells.Name(FRENZIED_REGENERATION)
-  local ids = P.Spells.IDs(name)
-  local enabled = P:Get("classes.DRUID.frenziedRegeneration.enabled")
-  local spacing = P:Get("rowSpacing")
-  local signature = table.concat({ tostring(size), tostring(spacing), tostring(enabled), tostring(P:Get("swipe")),
-    P.Spells.Signature(ids) }, ";")
-  if signature ~= self.selfSignature then
-    self.selfSignature = signature
-    P.Auras.Clear(self.selfContainer)
-    self.selfContainer = nil
-    if enabled and next(ids) then
-      -- The Situational row's first item (P.Reminders: the row), a place only while it's up.
-      local area = P.areas.situational
-      self.selfHolder = self.selfHolder or CreateFrame("Frame", nil, area, "DisableUntrustedLayoutScriptsTemplate")
-      self.selfHolder:SetSize(1, 1)
-      self.selfContainer = P.Auras.AddRowIcon("player", self.selfHolder, "procable_druid_frenzied", "HELPFUL|PLAYER",
-        ids, size, spacing)
-    end
-  end
   P.Reminders.Build()
-  local items = {}
-  if self.selfContainer then
-    items[1] = { anchor = self.selfHolder, edge = { self.selfContainer, "TOPLEFT", 1, 0 },
-      active = function() return true end }
-  end
-  P.Reminders.SetOwnItems(items)
 end
 
 function M:OptionsPage(L)
+  P.Editor.Options(L)
   L:Heading("Target")
   L:Text("A row in this order that closes up. Yours only, unless \"From others\" is on.", "GameFontDisableSmall")
   P.Target.Options(L, "DRUID", SPELLS, ORDER)
-  L:Heading("Situational")
-  L:Check(P.SpellName(FRENZIED_REGENERATION[1]) or "Frenzied Regeneration", nil,
-    function() return P:Get("classes.DRUID.frenziedRegeneration.enabled") end,
-    function(on) P:Set("classes.DRUID.frenziedRegeneration.enabled", on); P:BuildClass() end)
-  L:Heading("Reminders")
-  P.Reminders.Options(L, "DRUID", REMINDERS, {
-    markOfTheWild = (P.SpellName(1126) or "Mark of the Wild") .. " missing",
-    thorns = (P.SpellName(467) or "Thorns") .. " missing",
-  })
-  L:Text((P.SpellName(467) or "Thorns") .. " missing shows in these forms (in Travel or Aquatic Form: as in the form "
-    .. "you came from):", "GameFontDisableSmall")
-  for _, form in ipairs(P.Shield.OfferedForms("DRUID")) do
-    L:Check(form.label, nil, function() return P:Get(THORNS_FORMS .. form.key) == true end,
-      function(on) P:Set(THORNS_FORMS .. form.key, on); P.Reminders.Update() end)
-  end
 end
 
 function M:Init()
-  P.Reminders.Register("DRUID", REMINDERS, 1)  -- Frenzied Regeneration has the first slot
+  P.Reminders.Register("DRUID", REMINDERS)
   P:On("SPELLS_CHANGED", function() P:BuildClass() end)
 end
 
