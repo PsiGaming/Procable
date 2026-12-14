@@ -217,7 +217,27 @@ if CLASS == "PALADIN" then
   ADVANCE(cast + 5); INCOMBAT = false; fire("PLAYER_REGEN_ENABLED")
   ADVANCE(cast + 25); print("seal cast in a 5 s fight; 25 s after the cast: sounds", #SOUNDS)
   ADVANCE(cast + 27); print("  27 s (its last 4 s, in the wait after the fight): sounds", table.concat(SOUNDS, ","))
-  ADVANCE(cast + 31); print("  31 s (seal over, out of combat): sounds", #SOUNDS, "(the missing sound is combat-only)")
+  ADVANCE(cast + 31); print("  31 s (seal over, still in the wait after the fight): sounds", table.concat(SOUNDS, ","))
+  -- A seal running out out of combat with nothing on screen ("in combat only"): no sound.
+  P:Set("classes.PALADIN.seal.when", "combat")
+  INCOMBAT = true; fire("PLAYER_REGEN_DISABLED")
+  fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 20154)
+  wipe(SOUNDS)
+  cast = NOW
+  PLAYERAURAS = { { name = C_Spell.GetSpellName(20154), spellId = 20154, duration = 30, expirationTime = cast + 30 } }
+  ADVANCE(cast + 5); INCOMBAT = false; fire("PLAYER_REGEN_ENABLED")
+  ADVANCE(cast + 31); print("'in combat only', seal ran out after the fight: sounds", #SOUNDS)
+  P:Set("classes.PALADIN.seal.when", "delay")
+  -- Delay over before the seal ends (a 5 s wait): nothing on screen, no sound.
+  P:Set("classes.PALADIN.seal.delay", 5)
+  INCOMBAT = true; fire("PLAYER_REGEN_DISABLED")
+  fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 20154)
+  wipe(SOUNDS)
+  cast = NOW
+  PLAYERAURAS = { { name = C_Spell.GetSpellName(20154), spellId = 20154, duration = 30, expirationTime = cast + 30 } }
+  ADVANCE(cast + 5); INCOMBAT = false; fire("PLAYER_REGEN_ENABLED")
+  ADVANCE(cast + 31); print("delay 5 s, seal ran out 25 s after the fight (not shown): sounds", #SOUNDS)
+  P:Set("classes.PALADIN.seal.delay", nil)
   PLAYERAURAS = { { name = C_Spell.GetSpellName(20154), spellId = 20154, duration = 30, expirationTime = NOW + 30 } }
   P:Set("classes.PALADIN.seal.when", "combat")
   INCOMBAT = true; fire("PLAYER_REGEN_DISABLED")
@@ -237,6 +257,19 @@ if CLASS == "PALADIN" then
   P:Set("classes.PALADIN.seal.when", "default"); P:Set("areas.situational.when", "always")
   print("seal on Default, area 'always', out of combat:", tostring(M:SealShown(false)))
   P:Set("areas.situational.when", nil); P:Set("classes.PALADIN.seal.when", nil)
+  -- "Always": a seal cast in a city, no fight at all, plays both sounds.
+  P:Set("classes.PALADIN.seal.when", "always"); P:BuildClass(); ADVANCE(NOW + 1)
+  RESTING = true; fire("PLAYER_UPDATE_RESTING")
+  fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 20154)
+  wipe(SOUNDS)
+  local cast = NOW
+  PLAYERAURAS = { { name = C_Spell.GetSpellName(20154), spellId = 20154, duration = 30, expirationTime = cast + 30 } }
+  print("'Always', in a city, never in combat: seal shown", tostring(M:SealShown(false)), "| alpha", M.sealShown.alpha)
+  ADVANCE(cast + 27); print("  27 s:", table.concat(SOUNDS, ","))
+  PLAYERAURAS = {}
+  ADVANCE(cast + 31); print("  31 s:", table.concat(SOUNDS, ","))
+  RESTING = false; fire("PLAYER_UPDATE_RESTING")
+  P:Set("classes.PALADIN.seal.when", nil)
 end
 
 if CLASS == "WARLOCK" then

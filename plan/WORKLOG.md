@@ -2,6 +2,14 @@
 
 What was done and released when. Newest first. The current design is in `DESIGN.md`; this file is history.
 
+## 2026-12-14: `0.1-test.21c` published (the seal's "missing" sound follows its display, "Always")
+
+**Released:** `v0.1-test.21c` (GitHub pre-release; the author's name: "b" skipped). Tested with stubbed WoW functions only; **not yet seen in game** at release.
+
+- The author's in-game check: the options' Test button plays the "missing" sound fine, and the 2026-12-14 debug file shows 10 of 17 seals running out after their fight (the target usually dead by then), where that sound stayed silent (combat only). Now it plays whenever the seal is on screen, like the "about to run out" one: in a fight, in the wait after it ("In combat, then a delay"), outside rest areas. The sound setting's label is "Missing" (was "Missing in combat"). `editor.lua` checks the wait after a fight, "in combat only" and a wait shorter than the seal.
+- "Track your seal" gains **Always (cities and inns too)** (the author: a way to try the sounds in a city, no fight needed; the seal already understood "always" through "Default"). `editor.lua`: a seal cast in a city on "Always" plays both sounds.
+- The Warlock fix confirmed in game (the 2026-12-14b debug file).
+
 ## 2026-12-14: `0.1-test.21a` published (Warlock fix, editor changes)
 
 **Released:** `v0.1-test.21a` (GitHub pre-release; the author's name for this fix release). Tested with stubbed WoW functions only; **not yet seen in game** at release.

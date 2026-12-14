@@ -2,6 +2,11 @@
 
 Newest first. Every version is a test build (a GitHub pre-release, installed with WowUp).
 
+## 0.1-test.21c (2026-12-14)
+
+- Paladin: the seal's "missing" sound now plays whenever the seal is on screen, like the "about to run out" one. With "In combat, then a delay" you now hear it when your seal runs out after you've already killed your target (it used to play only in combat). The setting is now called "Missing".
+- Paladin: "Track your seal" has a new choice, "Always (cities and inns too)": the seal and its sounds everywhere, in and out of combat. Handy to try the sounds in a city without a fight.
+
 ## 0.1-test.21a (2026-12-14)
 
 - Fixed: on a Warlock, 0.1-test.21 froze the game (stack overflow errors) as soon as your armor's reminder read your buffs.

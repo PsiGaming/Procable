@@ -8,7 +8,7 @@
 --   * a seal up: its own icon, at the "active seal" opacity (a setting, 0 by default: not shown);
 --   * any seal up: the no-seal icon vanishes;
 --   * in the seal's last seconds (4 by default): its icon with a yellow countdown;
---   * sounds: one when the seal is about to run out, one when it's missing in combat.
+--   * sounds: one when the seal is about to run out, one when it runs out (both whenever the seal is on screen).
 -- How: both icons are Blizzard's aura display, so the game decides from the real seal, also in combat: the
 -- countdown (the real time left) and the missing icon (P.Auras.AddMissingIcon: hidden while any seal of yours is
 -- up), so a seal clicked off or dispelled mid-fight shows as missing at once. Nothing reads the seal in combat.
@@ -177,18 +177,20 @@ function M:SealMissing()
   return expires == nil or GetTime() >= expires
 end
 
--- The "missing" sound (the icon is the game's, see the top of this file).
+-- The "missing" sound (the icon is the game's, see the top of this file): whenever the seal's place is on screen,
+-- like the "about to run out" one (in a fight, in the wait after it, outside rest areas).
 function M:MissingAlert()
-  if P.InCombat() and self:SealMissing() and P:Get("classes.PALADIN.seal.sound") then
+  local fighting = P.InCombat()
+  if self:SealShown(fighting) and self:SealMissing() and P:Get("classes.PALADIN.seal.sound") then
     local result = P:PlaySound(P:Get("classes.PALADIN.seal.missingSound"), "missing") or {}
-    result.what, result.combat = "seal missing", true
+    result.what, result.combat = "seal missing", fighting or nil
     P:Debug("sound", result)
   end
 end
 
 -- Schedules the refresh sound and the "missing" switch for the current seal, whenever the seal is on screen (in a
--- fight, in the wait after it, outside rest areas: the sound follows what you see; a fight ending no longer
--- silences a countdown still showing). The "missing" sound stays in combat only.
+-- fight, in the wait after it, outside rest areas: the sounds follow what you see; a fight ending no longer
+-- silences a countdown still showing, nor the seal running out while it's shown).
 function M:Schedule()
   CancelTimers()
   local expires = self.state.expires
@@ -649,6 +651,7 @@ function M:OptionsPage(L)
     { key = "combat", label = "In combat only" },
     { key = "delay", label = "In combat, then a delay" },
     { key = "outside", label = "Outside rest areas" },
+    { key = "always", label = "Always (cities and inns too)" },
     { key = "off", label = "Off" },
   }, function()
     if P:Get(seal .. "enabled") == false then return "off" end
@@ -658,7 +661,8 @@ function M:OptionsPage(L)
     if key ~= "off" then P:Set(seal .. "when", key) end
     P:BuildClass()
   end)
-  L:Text("Outside rest areas: also out of combat, but not in cities, inns or at a campfire; always in combat.",
+  L:Text("Outside rest areas: also out of combat, but not in cities, inns or at a campfire; always in combat. "
+    .. "Always: everywhere, in and out of combat (its sounds too: handy to try them in a city).",
     "GameFontDisableSmall")
   L:DefaultSlider("Delay after combat (seconds)", 5, 300, 5, seal .. "delay", P.Reminders.AreaDelay,
     function() P.Reminders.Update() end)
@@ -679,12 +683,13 @@ function M:OptionsPage(L)
     end)
   L:Slider("Countdown from (seconds)", 1, 10, 1, function() return P:Get("classes.PALADIN.seal.threshold") end,
     function(v) P:Set("classes.PALADIN.seal.threshold", v); P:BuildClass() end)
-  L:Check("Sounds", "A sound when the seal is about to run out, and one when it's missing in combat.",
+  L:Check("Sounds", "A sound when the seal is about to run out, and one when it runs out (or a fight starts "
+    .. "without one), whenever the seal is on screen.",
     function() return P:Get("classes.PALADIN.seal.sound") end,
     function(on) P:Set("classes.PALADIN.seal.sound", on) end)
   L:SoundChoice("About to run out", "refresh", function() return P:Get("classes.PALADIN.seal.refreshSound") end,
     function(key) P:Set("classes.PALADIN.seal.refreshSound", key) end)
-  L:SoundChoice("Missing in combat", "missing", function() return P:Get("classes.PALADIN.seal.missingSound") end,
+  L:SoundChoice("Missing", "missing", function() return P:Get("classes.PALADIN.seal.missingSound") end,
     function(key) P:Set("classes.PALADIN.seal.missingSound", key) end)
   L:Heading("Target")
   L:Text("What your judged seal leaves on the target: a row in this order that closes up. Yours only, unless "
