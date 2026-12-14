@@ -14,7 +14,7 @@ P.Editor = E
 local ICON, GAP = 20, 4
 local BAR_HEIGHT = 30
 local PANEL_WIDTH = 460
-local GOLD = { 1, 0.82, 0 }
+local GOLD = { 0.85, 0.65, 0.13 }  -- special items' underline and text: gold rather than yellow
 local COLOR_BG = { 0.05, 0.05, 0.05, 0.96 }
 local COLOR_EDGE = { 1, 0.72, 0.2, 0.6 }
 
@@ -218,6 +218,19 @@ function E.OpenPanel(key, anchor)
   BuildPanel(key)
 end
 
+-- Right-clicking the icon whose panel is open closes it; any other icon opens its own.
+function E.TogglePanel(key, anchor)
+  if panel and panel:IsShown() and panelKey == key then
+    panel:Hide()
+  else
+    E.OpenPanel(key, anchor)
+  end
+end
+
+function E.PanelOpenFor()
+  return panel and panel:IsShown() and panelKey or nil
+end
+
 ---------------------------------------------------------------------------
 -- The Add list
 ---------------------------------------------------------------------------
@@ -282,6 +295,11 @@ function E.OpenAdd(anchor)
   addList:Show()
 end
 
+-- "+" again closes the list.
+function E.ToggleAdd(anchor)
+  if addList and addList:IsShown() then addList:Hide() else E.OpenAdd(anchor) end
+end
+
 ---------------------------------------------------------------------------
 -- The bar
 ---------------------------------------------------------------------------
@@ -314,9 +332,11 @@ local function RefreshBar(bar)
     if not b then
       b = CreateFrame("Button", nil, bar)
       b:SetSize(ICON, ICON)
-      b.glow = b:CreateTexture(nil, "BACKGROUND")
-      b.glow:SetPoint("TOPLEFT", -2, 2)
-      b.glow:SetPoint("BOTTOMRIGHT", 2, -2)
+      -- A special item: a gold line under its icon.
+      b.glow = b:CreateTexture(nil, "OVERLAY")
+      b.glow:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -1)
+      b.glow:SetPoint("TOPRIGHT", b, "BOTTOMRIGHT", 0, -1)
+      b.glow:SetHeight(2)
       b.glow:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1)
       b.icon = b:CreateTexture(nil, "ARTWORK")
       b.icon:SetAllPoints()
@@ -324,7 +344,7 @@ local function RefreshBar(bar)
       b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
       b:RegisterForDrag("LeftButton")
       b:SetScript("OnClick", function(self, mouseButton)
-        if mouseButton == "RightButton" then E.OpenPanel(self.key, self) end
+        if mouseButton == "RightButton" then E.TogglePanel(self.key, self) end
       end)
       b:SetScript("OnEnter", Tooltip)
       b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -361,9 +381,9 @@ end
 function E.Options(L)
   L:Heading("Situational")
   L:Text("Your Situational area's items in priority order: the rightmost is nearest your character. Drag an icon "
-    .. "left or right to move it, right-click it for its settings, \"+\" adds one. A gold border marks a special "
-    .. "item (it has more settings on this page). Its opacity, when it shows and its delay follow the area's (Layout "
-    .. "page) unless an item has its own.", "GameFontDisableSmall")
+    .. "left or right to move it, right-click it for its settings (again to close), \"+\" adds one. A gold line "
+    .. "under an icon marks a special item (it has more settings on this page). Its opacity, when it shows and its "
+    .. "delay follow the area's (Layout page) unless an item has its own.", "GameFontDisableSmall")
   L:Custom(BAR_HEIGHT, function(frame, x, y, width)
     local bar = CreateFrame("Frame", nil, frame)
     bar:SetPoint("TOPLEFT", frame, "TOPLEFT", x, y)
@@ -373,13 +393,32 @@ function E.Options(L)
     add:SetSize(26, 22)
     add:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, -3)
     add:SetText("+")
-    add:SetScript("OnClick", function(self) E.OpenAdd(self) end)
+    add:SetScript("OnClick", function(self) E.ToggleAdd(self) end)
     bar:SetScript("OnHide", E.ClosePopups)
     bars[#bars + 1] = bar
     return function() RefreshBar(bar) end
   end)
-  L:Button("Reset to the default list", "Your class's own list, in its order. Each item keeps its settings.",
-    function() R().ResetOrder(); E.ClosePopups(); E.Sync() end, 200)
+  -- A full reset asks twice: the first click arms it for a few seconds ("Click again to reset").
+  local RESET = "Reset this bar to its defaults"
+  local reset, armed, token = nil, false, 0
+  reset = L:Button(RESET, "Your class's own list in its order, and every item's settings back to their defaults "
+    .. "(on / off, show, rebuff warning, when, forms, opacity; Inner Fire's and the aura's rules too). Click twice.",
+    function()
+      if not armed then
+        armed, token = true, token + 1
+        local mine = token
+        reset:SetText("Click again to reset")
+        C_Timer.After(4, function()
+          if armed and token == mine then armed = false; reset:SetText(RESET) end
+        end)
+        return
+      end
+      armed = false
+      reset:SetText(RESET)
+      R().ResetAll()
+      E.ClosePopups()
+      E.Sync()
+    end, 240)
 end
 
 -- After any change: every bar, and the open panel's controls.

@@ -2,6 +2,15 @@
 
 What was done and released when. Newest first. The current design is in `DESIGN.md`; this file is history.
 
+## 2026-12-14: `0.1-test.21a` published (Warlock fix, editor changes)
+
+**Released:** `v0.1-test.21a` (GitHub pre-release; the author's name for this fix release). Tested with stubbed WoW functions only; **not yet seen in game** at release.
+
+From the author's test of test.21 (Paladin and Druid fine as is; a Warlock froze) and the 2026-12-14 debug file:
+- **Fixed: Warlocks froze the game** (stack overflows, `Data.lua:104` on `UNIT_AURA`, `Auras.lua:29` in the build; a regression of test.21). Its armor item's two choices each counted both armors' IDs, so Demon Armor on you matched both: the buff scan learned it as each choice in turn, every scan a "new" choice, every new choice a rebuild that scanned again. Each choice now has its own IDs (the item counts both together anyway), the scan settles one choice per item, and a rebuild started by a scan never starts another. `editor.lua` reproduces it (WARLOCK, both armors known, Demon Armor on: test.21's code overflowed, the fix doesn't).
+- **The seal's "missing" sound**: the debug file shows it played exactly when the seal ran out in combat (7 of 7 with their cast in the log: 30.0 s after it), so the timing is right, yet the author never hears it. Not found from the files (the Pally Seal Cooldowns file "DoubleChime.wav" exists in its v0.1.27 and v0.1.31; Forever has `SOUNDKIT.RAID_WARNING` 8959). Now `sound` entries record which sound, whether the game said it would play it (`PlaySoundFile` / `PlaySound`'s willPlay), and a file the game won't play falls back to Blizzard's sound for the kind (missing: Raid warning; refresh: Ready check).
+- **Editor** (the author): "Reset this bar to its defaults" (the list and every item's settings; click twice), right-clicking the same icon again closes its panel, "+" again closes the Add list, special items marked by a gold line under the icon instead of a yellow border.
+
 ## 2026-12-11: `0.1-test.21` published (the Situational editor, seal sounds, seal delay the default)
 
 **Released:** `v0.1-test.21` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release. A separate commit before it, "Comment cleanup" (no version): dates and "the author" out of code comments, plan docs no longer pointing at private notes.

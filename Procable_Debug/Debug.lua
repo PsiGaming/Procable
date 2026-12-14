@@ -33,7 +33,8 @@
 --   absorbTop  each time a shield arc's 100% was set (a shield landed): what showed it (your cast, a shield added,
 --            a buff added in combat)
 --   taxi     each start and end of a flight path as Procable saw it (the Situational area hides while flying)
---   sound    each alert sound Procable played (the seal's "about to run out" and "missing"), in combat or not
+--   sound    each alert sound Procable played (the seal's "about to run out" and "missing"), in combat or not:
+--            which sound, whether the game said it would play it, and the Blizzard fallback when it wouldn't
 --   absorbSetup  when a shield arc's display is made: which arc, and whether the game's heal prediction calculator
 --            exists
 -- It never records your character's name; only a profile you copied for one character carries that name (the file

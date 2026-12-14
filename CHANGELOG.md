@@ -2,6 +2,12 @@
 
 Newest first. Every version is a test build (a GitHub pre-release, installed with WowUp).
 
+## 0.1-test.21a (2026-12-14)
+
+- Fixed: on a Warlock, 0.1-test.21 froze the game (stack overflow errors) as soon as your armor's reminder read your buffs.
+- Situational bar on your class page: "Reset this bar to its defaults" puts your class's own list back in its order, with every item's settings (click it twice). Right-clicking the same icon again closes its settings, and "+" again closes the Add list. Special items are marked by a gold line under the icon instead of a yellow border.
+- Paladin: if the game won't play an addon's sound file for the seal, Procable plays Blizzard's own sound instead (Raid warning for "missing", Ready check for "about to run out"). With "Collect debug data" on, each sound played is recorded, with whether the game played it.
+
 ## 0.1-test.21 (2026-12-11)
 
 - **The Situational editor:** your class page has a small bar with the Situational area's items in their order (the rightmost is nearest your character). Drag an icon left or right to change its priority, right-click it for its settings, and "+" adds more from your class's buffs (e.g. a Druid's Regrowth, a Mage's Mana Shield), every rank included. "Reset to the default list" brings back your class's own.

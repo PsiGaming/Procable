@@ -6,9 +6,15 @@ local P = NS
 local R, E = P.Reminders, P.Editor
 local function fire(event, ...) for _, f in ipairs(REGISTERED) do if rawget(f, "events")[event] then FIRE(f, "OnEvent", event, ...) end end end
 -- Regrowth in the Druid's spellbook (the stubs don't know it); Druid forms as in shield.lua.
+-- Demon Armor in the Warlock's too, next to Demon Skin.
 local name = C_Spell.GetSpellName
-C_Spell.GetSpellName = function(id) if id == 8936 then return "Regrowth" end return name(id) end
+C_Spell.GetSpellName = function(id)
+  if id == 8936 then return "Regrowth" end
+  if id == 706 then return "Demon Armor" end
+  return name(id)
+end
 table.insert(BOOKS.DRUID, 8936)
+table.insert(BOOKS.WARLOCK, 706)
 FORM_SPELLS = { 5487, 768, 783 }  -- Bear, Cat, Travel
 function GetNumShapeshiftForms() return #FORM_SPELLS end
 function GetShapeshiftFormInfo(i) return 100 + i, true, true, FORM_SPELLS[i] end
@@ -78,6 +84,17 @@ end
 local okAdd, errAdd = pcall(E.OpenAdd)
 print("settings panels built:", built, "of", #R.Catalogue(), "| add list:", okAdd and "ok" or errAdd)
 E.ClosePopups()
+-- Right-click the same icon again closes its panel; another icon's opens; "+" again closes the Add list.
+local k1, k2 = R.Order()[1], R.Order()[2]
+E.TogglePanel(k1); local first = tostring(E.PanelOpenFor())
+E.TogglePanel(k1); local closed = tostring(E.PanelOpenFor())
+E.TogglePanel(k1); if k2 then E.TogglePanel(k2) end
+print("panel: right-click", first, "| again:", closed, "| another icon:", tostring(E.PanelOpenFor()))
+E.ClosePopups()
+local addFrame = _G.ProcableAddList
+E.ToggleAdd(); local shown1 = addFrame == nil and tostring(rawget(_G.ProcableAddList, "shown")) or tostring(rawget(addFrame, "shown"))
+E.ToggleAdd(); print("add list: '+'", shown1, "| '+' again:", tostring(rawget(_G.ProcableAddList, "shown")))
+E.ClosePopups()
 
 -- Moving, removing, adding, resetting.
 local keys = R.Order()
@@ -87,7 +104,24 @@ if #keys >= 2 then
   R.Remove(keys[2]); rebuild(); print("second removed:", Order(), "| add list now has it:", (function()
     for _, e in ipairs(E.Addable()) do if e.key == keys[2] then return "yes" end end return "no (not known)" end)())
   R.Add(keys[2]); rebuild(); print("added back (at the end):", Order())
-  R.ResetOrder(); rebuild(); print("reset:", Order())
+  -- A full reset: the default list, and the items' own settings gone.
+  local path = "classes." .. CLASS .. ".reminders." .. keys[1] .. "."
+  P:Set(path .. "alphaMissing", 0.3); P:Set(path .. "when", "always"); R.SetEnabled(CLASS, R.Entry(keys[1]), false)
+  R.Move(keys[1], #keys)
+  R.ResetAll(); rebuild()
+  print("reset everything:", Order(), "| first item's own settings left:", tostring(P:Get(path .. "alphaMissing")),
+    tostring(P:Get(path .. "when") == "always"), "| on:", tostring(R.Enabled(CLASS, R.Entry(keys[1]))))
+  -- The class page's button: one click arms it, the second resets.
+  SlashCmdList.PROCABLE("options")
+  local button
+  for _, f in ipairs(FRAMES) do if rawget(f, "text") == "Reset this bar to its defaults" then button = f end end
+  R.Move(keys[1], #keys); rebuild()
+  button:Click(); rebuild(); print("reset button, one click:", Order(), "| says:", rawget(button, "text"))
+  button:Click(); rebuild(); print("  second click:", Order(), "| says:", rawget(button, "text"))
+  R.Move(keys[1], #keys); rebuild()
+  button:Click(); ADVANCE(NOW + 5); print("  one click, then 5 s:", rawget(button, "text"))
+  button:Click(); rebuild(); print("  a click after that only arms it again:", Order())
+  button:Click(); rebuild(); R.ResetAll(); rebuild()
 end
 
 -- Edit mode: previews instead of the real items.
@@ -203,6 +237,24 @@ if CLASS == "PALADIN" then
   P:Set("classes.PALADIN.seal.when", "default"); P:Set("areas.situational.when", "always")
   print("seal on Default, area 'always', out of combat:", tostring(M:SealShown(false)))
   P:Set("areas.situational.when", nil); P:Set("classes.PALADIN.seal.when", nil)
+end
+
+if CLASS == "WARLOCK" then
+  -- Demon Armor on you, both armors known: the item's choice settles (test.21 learned it as each choice in turn,
+  -- rebuilding and scanning again until the stack overflowed).
+  PLAYERAURAS = { { name = "Demon Armor", spellId = 706, sourceUnit = "player", duration = 1800,
+    expirationTime = NOW + 1000 } }
+  local ok, err = pcall(fire, "UNIT_AURA", "player")
+  print("Demon Armor on you, a buff update:", ok and "ok" or ("ERROR " .. tostring(err):sub(1, 120)),
+    "| learned:", tostring(P.char.learned.choices and P.char.learned.choices.demonArmor))
+  ok, err = pcall(fire, "UNIT_AURA", "player")
+  print("  again:", ok and "ok" or ("ERROR " .. tostring(err):sub(1, 120)))
+  PLAYERAURAS = { { name = "Demon Skin", spellId = 687, sourceUnit = "player", duration = 1800,
+    expirationTime = NOW + 1000 } }
+  ok, err = pcall(fire, "UNIT_AURA", "player")
+  print("Demon Skin instead:", ok and "ok" or ("ERROR " .. tostring(err):sub(1, 120)),
+    "| learned:", tostring(P.char.learned.choices and P.char.learned.choices.demonArmor))
+  PLAYERAURAS = {}
 end
 
 local after = 0

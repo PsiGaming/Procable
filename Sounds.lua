@@ -71,13 +71,27 @@ function P:ResolveSound(key, kind)
   return list[1]
 end
 
+-- Blizzard's own sound for each kind, when another addon's file won't play.
+local FALLBACK = { refresh = "READY_CHECK", missing = "RAID_WARNING" }
+
+local function PlayKit(kit)
+  local id = SOUNDKIT and SOUNDKIT[kit]
+  if not id then return false end
+  local ok, willPlay = pcall(PlaySound, id, "Master")
+  return ok and willPlay ~= false
+end
+
+-- Plays a sound; the game says whether it will (willPlay). A file that won't play (another addon's, moved or gone)
+-- falls back to Blizzard's sound for the kind. Returns what was played, for the debug data.
 function P:PlaySound(key, kind)
   local sound = self:ResolveSound(key, kind)
-  if not sound then return end
+  if not sound then return nil end
   if sound.kit then
-    local id = SOUNDKIT and SOUNDKIT[sound.kit]
-    if id then PlaySound(id, "Master") end
-  elseif sound.file then
-    PlaySoundFile(sound.file, "Master")
+    return { sound = sound.key, played = PlayKit(sound.kit) }
   end
+  local ok, willPlay = pcall(PlaySoundFile, sound.file, "Master")
+  if ok and willPlay ~= false then return { sound = sound.key, played = true } end
+  local fallback = FALLBACK[kind]
+  return { sound = sound.key, played = false, file = tostring(sound.file),
+    fallback = fallback, fallbackPlayed = fallback and PlayKit(fallback) or nil }
 end

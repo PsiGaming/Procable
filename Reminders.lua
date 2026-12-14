@@ -231,8 +231,14 @@ function R.Move(key, index)
   R.SetOrder(keys)
 end
 
-function R.ResetOrder()
-  P:Reset(OrderPath(classFile))
+-- The class's bar back to its defaults: the default list in its order, and every item's settings (the items'
+-- older on / off settings too). Learned choices (the last blessing seen on you) stay: they're learned, not set.
+function R.ResetAll()
+  P:Reset("classes." .. classFile .. ".situational")
+  P:Reset("classes." .. classFile .. ".reminders")
+  for _, entry in ipairs(catalogue or {}) do
+    if entry.enabledPath then P:Reset(entry.enabledPath) end
+  end
   P:BuildClass()
 end
 
@@ -575,6 +581,7 @@ end
 local function ScanYourBuffs()
   if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return false, false end
   local near, changed, learned = false, false, Learned()
+  local seen = {}  -- items whose choice this scan has settled
   -- Each item's buff end time (for its countdown's place, R.Update): the latest of the matching buffs on you.
   local expires = {}
   for i = 1, 40 do
@@ -591,12 +598,20 @@ local function ScanYourBuffs()
           end
         end
       end
+      -- The first choice (in the list's order) this buff belongs to, once per item and scan: a buff that
+      -- matched two choices would otherwise be learned as each in turn, a "new" choice every scan, and every
+      -- new choice rebuilds and scans again (a Warlock's Demon Armor did: a stack overflow).
       for _, slot in ipairs(slots) do
-        for _, entry in ipairs(slot.entries) do
-          if entry.choice and entry.ids[id] and IsYou(aura.sourceUnit)
-            and learned[slot.reminder.key] ~= entry.choice then
-            learned[slot.reminder.key] = entry.choice
-            changed = true
+        if not seen[slot] then
+          for _, entry in ipairs(slot.entries) do
+            if entry.choice and entry.ids[id] and IsYou(aura.sourceUnit) then
+              seen[slot] = true
+              if learned[slot.reminder.key] ~= entry.choice then
+                learned[slot.reminder.key] = entry.choice
+                changed = true
+              end
+              break
+            end
           end
         end
       end
@@ -884,6 +899,7 @@ end
 
 -- Reads your buffs (out of combat) and updates the items when something changed, or always with `force` (after
 -- a build: the buffs were already on you).
+local rescanning = false
 function R.Scan(force)
   if P.InCombat() then
     if force then R.Update() end
@@ -892,9 +908,14 @@ function R.Scan(force)
   local near, changed = ScanYourBuffs()
   local moved = near ~= campfire
   campfire = near
-  if changed then
-    R.Build()  -- a new choice: its icon (Build ends here again, with nothing new to learn)
-  elseif moved or force then
+  -- A new choice: its icon. Build ends here again with nothing new to learn; should it ever learn again on the
+  -- way (a choice that can't settle), it doesn't build a second time (no loop).
+  if changed and not rescanning then
+    rescanning = true
+    local ok, err = pcall(R.Build)
+    rescanning = false
+    if not ok then error(err, 0) end
+  elseif moved or force or changed then
     R.Update()
   end
 end

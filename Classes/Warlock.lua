@@ -44,8 +44,9 @@ local REMINDERS = {
   { key = "demonArmor", default = true, special = true, warn = 180, anyChoice = true,
     settingsHint = "Demon Armor or Demon Skin counts; the icon is the last of yours seen on you.",
     label = function() return P.SpellName(DEMON_ARMOR) or "Demon Armor" end, choices = {
-    { key = "demonArmor", nameIDs = { DEMON_ARMOR }, alsoNameIDs = { DEMON_SKIN } },
-    { key = "demonSkin", nameIDs = { DEMON_SKIN }, alsoNameIDs = { DEMON_ARMOR } },
+    -- Each choice its own buff only: a buff matching two choices would be "learned" as both in turn.
+    { key = "demonArmor", nameIDs = { DEMON_ARMOR } },
+    { key = "demonSkin", nameIDs = { DEMON_SKIN } },
   } },
   { key = "shadowWard", show = "up", nameIDs = { 6229 } },
   { key = "felDomination", show = "up", nameIDs = { 18708 } },

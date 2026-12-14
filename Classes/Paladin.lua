@@ -180,8 +180,9 @@ end
 -- The "missing" sound (the icon is the game's, see the top of this file).
 function M:MissingAlert()
   if P.InCombat() and self:SealMissing() and P:Get("classes.PALADIN.seal.sound") then
-    P:Debug("sound", { what = "seal missing", combat = true })
-    P:PlaySound(P:Get("classes.PALADIN.seal.missingSound"), "missing")
+    local result = P:PlaySound(P:Get("classes.PALADIN.seal.missingSound"), "missing") or {}
+    result.what, result.combat = "seal missing", true
+    P:Debug("sound", result)
   end
 end
 
@@ -198,8 +199,9 @@ function M:Schedule()
     timers.warn = C_Timer.NewTimer(warnAt - now, function()
       timers.warn = nil
       if M:SealShown(P.InCombat()) and P:Get("classes.PALADIN.seal.sound") and not M:SealMissing() then
-        P:Debug("sound", { what = "seal refresh", combat = P.InCombat() or nil })
-        P:PlaySound(P:Get("classes.PALADIN.seal.refreshSound"), "refresh")
+        local result = P:PlaySound(P:Get("classes.PALADIN.seal.refreshSound"), "refresh") or {}
+        result.what, result.combat = "seal refresh", P.InCombat() or nil
+        P:Debug("sound", result)
       end
     end)
   end
