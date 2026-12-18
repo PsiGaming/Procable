@@ -2,6 +2,14 @@
 
 What was done and released when. Newest first. The current design is in `DESIGN.md`; this file is history.
 
+## 2026-12-18: `0.1-test.21e` published (Procable's own sounds, the reset asks first)
+
+**Released:** `v0.1-test.21e` (GitHub pre-release; the author's name: "d" skipped). Tested with stubbed WoW functions only; **not yet seen in game** at release.
+
+- **The author's 2026-12-18 session** (game build 71542, was 71346): the seal's default sounds were Blizzard's Ready check / Raid warning, not Glass ping / Double chime: the old defaults were played from Pally Seal Cooldowns' folder only when Procable found it installed, else silently Blizzard's. The author: no run-time dependency on any other addon (only MageProcs / Huntard are looked for, to turn Procable off). Now Procable ships all 32 of Pally Seal Cooldowns v0.1.31's sound files (`Media/Sounds/`, its MIT notice in `LICENSE.md`; identical to v0.1.27's) and its extra Blizzard sounds (each checked in Forever's `SoundKitConstants.lua`); LibSharedMedia's list removed; a saved sound no longer on offer shows and plays as Default; long dropdowns scroll (`SetScrollMode`). Test stubs' `SOUNDKIT` matches Forever's file (no `LEVELUPSOUND`).
+- **The reset asks first** (the author reset by accident: the double click was too easy): Procable's own dialog, "Reset" / "Cancel" (no other confirmation in Procable to match). `editor.lua` checks Cancel, Reset and closing.
+- Confirmed in game by the author: the seal's sounds in every fight of three Scarlet Monastery runs (2026-12-15); a Druid's Regrowth added with its own opacity, and dragging on the bar (2026-12-14).
+
 ## 2026-12-14: `0.1-test.21c` published (the seal's "missing" sound follows its display, "Always")
 
 **Released:** `v0.1-test.21c` (GitHub pre-release; the author's name: "b" skipped). Tested with stubbed WoW functions only; **not yet seen in game** at release.

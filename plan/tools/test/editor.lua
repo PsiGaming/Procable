@@ -111,17 +111,23 @@ if #keys >= 2 then
   R.ResetAll(); rebuild()
   print("reset everything:", Order(), "| first item's own settings left:", tostring(P:Get(path .. "alphaMissing")),
     tostring(P:Get(path .. "when") == "always"), "| on:", tostring(R.Enabled(CLASS, R.Entry(keys[1]))))
-  -- The class page's button: one click arms it, the second resets.
+  -- The class page's button opens a dialog; Cancel keeps everything, Reset resets.
   SlashCmdList.PROCABLE("options")
   local button
   for _, f in ipairs(FRAMES) do if rawget(f, "text") == "Reset this bar to its defaults" then button = f end end
   R.Move(keys[1], #keys); rebuild()
-  button:Click(); rebuild(); print("reset button, one click:", Order(), "| says:", rawget(button, "text"))
-  button:Click(); rebuild(); print("  second click:", Order(), "| says:", rawget(button, "text"))
-  R.Move(keys[1], #keys); rebuild()
-  button:Click(); ADVANCE(NOW + 5); print("  one click, then 5 s:", rawget(button, "text"))
-  button:Click(); rebuild(); print("  a click after that only arms it again:", Order())
-  button:Click(); rebuild(); R.ResetAll(); rebuild()
+  local moved = Order()
+  button:Click(); rebuild()
+  local dialog = _G.ProcableResetConfirm
+  print("reset button: dialog shown", tostring(dialog and dialog:IsShown()), "| list unchanged",
+    tostring(Order() == moved), "| title:", dialog and dialog.title:GetText())
+  print("  text:", dialog and dialog.text:GetText())
+  dialog.no:Click(); rebuild()
+  print("  Cancel: dialog shown", tostring(dialog:IsShown()), "| list unchanged", tostring(Order() == moved))
+  button:Click(); dialog.yes:Click(); rebuild()
+  print("  Reset: dialog shown", tostring(dialog:IsShown()), "| list:", Order())
+  button:Click(); E.ClosePopups()
+  print("  closing the options closes it:", tostring(not dialog:IsShown()))
 end
 
 -- Edit mode: previews instead of the real items.

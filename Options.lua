@@ -322,6 +322,8 @@ local function NewLayout(frame, refresh, x, y, width)
     dropdown:SetPoint("TOPLEFT", self.x + 150, self.y)
     local function List() return type(choices) == "function" and choices() or choices end
     dropdown:SetupMenu(function(_, root)
+      -- A long list scrolls (Blizzard_Menu's SetScrollMode) instead of running off a short screen.
+      if #List() > 20 and root.SetScrollMode then root:SetScrollMode(400) end
       for _, choice in ipairs(List()) do
         root:CreateRadio(choice.label, function() return get() == choice.key end, function()
           set(choice.key)
@@ -336,16 +338,21 @@ local function NewLayout(frame, refresh, x, y, width)
 
   -- A sound dropdown ("Default" first) with a button to hear it.
   function L:SoundChoice(label, kind, get, set)
+    -- A saved sound no longer on offer plays the default, so it shows as Default.
+    local function current()
+      local key = get()
+      return P:KnownSound(key) and key or "default"
+    end
     local dropdown = self:Choice(label, function()
       local list = { { key = "default", label = "Default (" .. (P:ResolveSound("default", kind) or {}).label .. ")" } }
       for _, sound in ipairs(P:SoundList()) do list[#list + 1] = { key = sound.key, label = sound.label } end
       return list
-    end, get, set)
+    end, current, set)
     local test = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
     test:SetSize(60, 22)
     test:SetPoint("LEFT", dropdown, "RIGHT", 8, 0)
     test:SetText("Test")
-    test:SetScript("OnClick", function() P:PlaySound(get(), kind) end)
+    test:SetScript("OnClick", function() P:PlaySound(current(), kind) end)
     return dropdown
   end
 

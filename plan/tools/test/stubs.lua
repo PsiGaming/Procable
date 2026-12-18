@@ -166,7 +166,9 @@ function GetCursorPosition() return 0, 0 end
 SOUNDS = {}
 function PlaySound(id) SOUNDS[#SOUNDS+1] = "kit:" .. tostring(id) end
 function PlaySoundFile(f) SOUNDS[#SOUNDS+1] = "file:" .. tostring(f) end
-SOUNDKIT = { READY_CHECK = 8960, RAID_WARNING = 8959, ALARM_CLOCK_WARNING_3 = 12889, LEVELUPSOUND = 888 }
+-- The names Procable uses, as in Forever's Blizzard_SharedXML/Mainline/SoundKitConstants.lua (no LEVELUPSOUND there).
+SOUNDKIT = { READY_CHECK = 8960, RAID_WARNING = 8959, ALARM_CLOCK_WARNING_3 = 12889, TELL_MESSAGE = 3081,
+  IG_MAINMENU_OPTION = 852 }
 function CreateColor(r, g, b, a) return { r = r, g = g, b = b, a = a } end
 C_StringUtil = { CreateNumericRuleFormatter = function() local f = {}; f.SetBreakpoints = function(self, p) self.points = p end; return f end }
 C_CurveUtil = { CreateColorCurve = function() local c = { pts = {} }; c.SetType = function() end; c.AddPoint = function(self, x, col) self.pts[#self.pts+1] = col end; return c end }

@@ -2,7 +2,8 @@
 -- the row's order (the rightmost is the highest priority, nearest your character, as in the real row). Drag an
 -- icon left or right to move it; right-click it for its settings (Procable's own panel); "+" adds an item from the
 -- class's list (Procable's own list). Special items (logic beyond "this buff": the seal, a learned choice, Inner
--- Fire's dungeon rules) have a gold border, and their panel says where their other settings are.
+-- Fire's dungeon rules) have a gold underline, and their panel says where their other settings are. "Reset this bar
+-- to its defaults" asks first in a dialog.
 -- No Blizzard menus here: Procable's own frames only (Blizzard's menu system is the suspect for the raid-marker
 -- popup, so the editor doesn't add to it).
 
@@ -20,6 +21,7 @@ local COLOR_EDGE = { 1, 0.72, 0.2, 0.6 }
 
 local bars = {}       -- every bar made (the options window and Blizzard's Options each have one)
 local panel, addList  -- the shared settings panel and Add list
+local confirm         -- the reset's confirmation dialog
 local panelContent, panelKey  -- the panel's current contents and the item they're for
 local panelRefresh = {}
 
@@ -70,6 +72,7 @@ end
 function E.ClosePopups()
   if panel then panel:Hide() end
   if addList then addList:Hide() end
+  if confirm then confirm:Hide() end
 end
 
 ---------------------------------------------------------------------------
@@ -398,27 +401,43 @@ function E.Options(L)
     bars[#bars + 1] = bar
     return function() RefreshBar(bar) end
   end)
-  -- A full reset asks twice: the first click arms it for a few seconds ("Click again to reset").
-  local RESET = "Reset this bar to its defaults"
-  local reset, armed, token = nil, false, 0
-  reset = L:Button(RESET, "Your class's own list in its order, and every item's settings back to their defaults "
-    .. "(on / off, show, rebuff warning, when, forms, opacity; Inner Fire's and the aura's rules too). Click twice.",
-    function()
-      if not armed then
-        armed, token = true, token + 1
-        local mine = token
-        reset:SetText("Click again to reset")
-        C_Timer.After(4, function()
-          if armed and token == mine then armed = false; reset:SetText(RESET) end
-        end)
-        return
-      end
-      armed = false
-      reset:SetText(RESET)
+  L:Button("Reset this bar to its defaults", "Your class's own list in its order, and every item's settings back "
+    .. "to their defaults (on / off, show, rebuff warning, when, forms, opacity; Inner Fire's and the aura's rules "
+    .. "too). Asks first.", function() E.ConfirmReset() end, 240)
+end
+
+-- A full reset asks first, in a dialog of Procable's own: Reset or Cancel.
+function E.ConfirmReset()
+  E.ClosePopups()
+  if not confirm then
+    confirm = NewPopup("ProcableResetConfirm", 380)
+    confirm.title:SetText("Reset the Situational area to its defaults?")
+    confirm.text = confirm:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    confirm.text:SetPoint("TOPLEFT", 12, -36)
+    confirm.text:SetPoint("RIGHT", confirm, "RIGHT", -12, 0)
+    confirm.text:SetJustifyH("LEFT")
+    local yes = CreateFrame("Button", nil, confirm, "UIPanelButtonTemplate")
+    yes:SetSize(120, 22)
+    yes:SetPoint("BOTTOMRIGHT", confirm, "BOTTOM", -6, 12)
+    yes:SetText("Reset")
+    yes:SetScript("OnClick", function()
+      confirm:Hide()
       R().ResetAll()
-      E.ClosePopups()
       E.Sync()
-    end, 240)
+    end)
+    local no = CreateFrame("Button", nil, confirm, "UIPanelButtonTemplate")
+    no:SetSize(120, 22)
+    no:SetPoint("BOTTOMLEFT", confirm, "BOTTOM", 6, 12)
+    no:SetText("Cancel")
+    no:SetScript("OnClick", function() confirm:Hide() end)
+    confirm.yes, confirm.no = yes, no
+  end
+  confirm.text:SetText("Your " .. (UnitClass("player") or "class") .. "'s Situational items go back to the default "
+    .. "list and order, and every custom setting you made for them is lost: on / off, show, rebuff warning, when, "
+    .. "forms, opacity. This can't be undone.")
+  confirm:SetHeight(36 + confirm.text:GetStringHeight() + 50)
+  PlaceBy(confirm)
+  confirm:Show()
 end
 
 -- After any change: every bar, and the open panel's controls.
