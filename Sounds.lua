@@ -1,9 +1,10 @@
 -- Procable: sounds. The list offered in every sound setting, and playing one.
 --
--- Two sources, both always there:
+-- Two sources, both always there (the defaults come from these):
 --   * Procable's own sound files in Media/Sounds/ (their licence: Media/Sounds/LICENSE.md), each also in a
 --     louder copy;
 --   * Blizzard's game sounds, by SOUNDKIT name or sound kit ID (Forever's SoundKitConstants.lua).
+-- Plus, as extra choices only, sounds other addons share through LibSharedMedia when it's loaded.
 
 local _, P = ...
 
@@ -36,7 +37,6 @@ local GAME = {
   { key = "alarm", label = "Alarm clock", kit = "ALARM_CLOCK_WARNING_3" },
   { key = "whisper", label = "Whisper", kit = "TELL_MESSAGE" },
   { key = "click", label = "Soft UI click", kit = "IG_MAINMENU_OPTION" },
-  { key = "levelup", label = "Level up", kit = "LEVELUPSOUND" },
   { key = "duck", label = "Rubber ducky", file = 566121 },
   { key = "shing", label = "Shing!", file = 566240 },
   { key = "orbimpact", label = "Game: Orb impact", id = 97597 },
@@ -57,20 +57,44 @@ for _, f in ipairs(FILES) do
 end
 for _, s in ipairs(LIST) do BY_KEY[s.key] = s end
 
-function P:SoundList()
-  return LIST
+-- Extra choices, never a default: sounds other installed addons register with LibSharedMedia, offered when that
+-- library is loaded (Procable doesn't ship it). Read when asked, since addons register sounds as they load.
+local function SharedMedia()
+  return LibStub and LibStub("LibSharedMedia-3.0", true)
 end
 
--- Whether a saved sound key is one on offer (a key from an older build isn't, and then means "default").
+local function SharedSound(key)
+  local name = type(key) == "string" and key:match("^lsm:(.+)$")
+  local LSM = name and SharedMedia()
+  if not LSM or not LSM:IsValid("sound", name) then return nil end
+  return { key = key, label = name .. " (shared media)", file = LSM:Fetch("sound", name) }
+end
+
+function P:SoundList()
+  local LSM = SharedMedia()
+  if not LSM then return LIST end
+  local list = {}
+  for _, s in ipairs(LIST) do list[#list + 1] = s end
+  for _, name in ipairs(LSM:List("sound")) do
+    if name ~= "None" then list[#list + 1] = SharedSound("lsm:" .. name) end
+  end
+  return list
+end
+
+-- Whether a saved sound key is one on offer (a key from an older build, or a shared sound whose addon is gone,
+-- isn't, and then means "default").
 function P:KnownSound(key)
-  return key ~= nil and BY_KEY[key] ~= nil
+  return key ~= nil and (BY_KEY[key] ~= nil or SharedSound(key) ~= nil)
 end
 
 -- What "default" means for each kind of alert.
 local DEFAULTS = { refresh = "glass", missing = "doublechime" }
 
 function P:ResolveSound(key, kind)
-  if key and key ~= "default" and BY_KEY[key] then return BY_KEY[key] end
+  if key and key ~= "default" then
+    local sound = BY_KEY[key] or SharedSound(key)
+    if sound then return sound end
+  end
   return BY_KEY[DEFAULTS[kind] or ""] or LIST[1]
 end
 

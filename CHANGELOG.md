@@ -5,7 +5,8 @@ Newest first. Every version is a test build (a GitHub pre-release, installed wit
 ## 0.1-test.21e (2026-12-18)
 
 - Sounds: Procable now has its own sounds and needs no other addon for them. All 16 sounds from Pally Seal Cooldowns (Glass ping, Double chime, Gentle chime, Bright bell, Holy shimmer, ...), each also in a "Loud" version, come with Procable, plus more of Blizzard's own (Whisper, Soft UI click, and five "Game:" sounds). Defaults: Glass ping when the seal is about to run out, Double chime when it's missing, whether or not Pally Seal Cooldowns is installed (without it, the defaults used to become Blizzard sounds).
-- Sounds from other addons' shared sound lists are no longer offered. A setting that used one goes back to Default.
+- Sounds other addons share (Details!, ...) are still offered as extra choices; the defaults never use them. A shared sound whose addon is gone plays the default instead of nothing.
+- Removed "Level up": it played nothing on Forever (that game sound doesn't exist there). A setting that used it plays the default.
 - The sound lists scroll when they're long.
 - Situational bar: "Reset this bar to its defaults" now asks first, in a window that says what you'll lose ("Reset" or "Cancel"), instead of a second click.
 

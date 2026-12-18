@@ -48,8 +48,6 @@ TellMeWhen / ForeverAuras-level customization: user-defined areas to add, delete
 6. Optional, the author's call: clean the ~137 older code comments that still carry dates or "the author" (new code doesn't).
 7. Later, as the author prioritises (DESIGN.md §13): the Mage's target debuffs, procs and arcs; Rogue / Warrior / Shaman modules; alerts / conditions per widget; moving items between areas; pinning areas; user-defined areas; reticle customization; range reticle; Summon Hawk as a cooldown / summon timer.
 8. **Customization beyond the Situational editor** (the author, 2026-11-30: after every class works; 2026-12-11: the Situational editor came first, item 0). Its next step: **one general row component** (the Situational row's chain made reusable: spells or icons, priority list, closing up in a direction set per area), once the chain is confirmed in combat in game (DESIGN.md §13, user-defined areas).
-9. Unconfirmed, low priority: the sound dropdowns' "Level up" (`Sounds.lua` `BUILTIN`, kit `LEVELUPSOUND`) may play nothing, since `LEVELUPSOUND` isn't in Forever's `SoundKitConstants.lua`; not checked in game (`/dump SOUNDKIT.LEVELUPSOUND`).
-
 ## Open questions for the author
 
 - **Ice Barrier**: in combat only (as built), or also 10 s after like Shadowform?
