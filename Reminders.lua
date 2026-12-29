@@ -10,8 +10,10 @@
 -- (P.Auras.AddRowIcon) the game sizes to its one icon. Nothing reads the buff.
 -- Blizzard matches buffs only by spell ID, so an item counts the IDs Procable knows for its names: your
 -- spellbook, the written ranks, and every rank seen on you out of combat from any caster (P.Spells learns them;
--- a new one rebuilds after the fight). A rank never seen and not written (another Druid's higher Thorns) shows the
--- reminder although the buff is up, until Procable has seen it once out of combat.
+-- a new one rebuilds after the fight). A rank never seen and not written shows the reminder although the buff is up,
+-- until Procable has seen it once out of combat, and in a battleground the game may hide buffs out of combat too
+-- (its PvPMatch restriction). So a buff others can cast on you (Mark of the Wild, Fortitude) needs every rank
+-- written in its nameIDs / alsoNameIDs, not only rank 1.
 -- Rebuff warning (missing items): before the buff runs out, from a set time before its end (seconds, 0 = off),
 -- the item shows its icon with a yellow countdown (Blizzard countdown slot, like the seal's: the game decides
 -- when, from the real buff, also in combat).
@@ -31,7 +33,9 @@
 -- alsoNameIDs: choices = { { key, nameIDs, alsoNameIDs }, ... } (one of several buffs: see Chosen), and
 -- anyChoice = true when any choice being up counts; short = true for a buff of 4 minutes or less (Ice Barrier):
 -- its rebuff countdown never pulses; ownOnly = true: only your own cast counts (a Paladin's aura); upAnyone =
--- true: "while up" counts anyone's cast (otherwise yours only); settingsHint: where its other settings are.
+-- true: "while up" counts anyone's cast (otherwise yours only); settingsHint: where its other settings are;
+-- knownByID = true: known spells are also looked up by ID (KnowsBuff); instanceOnly = true: offers "only in
+-- dungeons and raids", on by default. `default` may be a function(entry). Items every class has: SHARED.
 -- Settings per item: classes.<CLASS>.reminders.<key>.enabled, show, warn, when, delay, forms.<form>, alphaUp,
 -- alphaMissing ("default" or nil: the Situational area's); the list: classes.<CLASS>.situational.order.
 
@@ -121,8 +125,8 @@ function R.Alpha(class, entry, look)
   return value
 end
 
--- When an item shows ("combat", "delay", "outside", "out", "always") and, for "delay", how many seconds after a
--- fight. The item's own rules (`when` function, e.g. Inner Fire) come first.
+-- When an item shows ("combat", "delay", "outside", "out", "field", "always") and, for "delay", how many seconds
+-- after a fight. The item's own rules (`when` function, e.g. Inner Fire) come first.
 local function When(class, entry)
   if entry.when then
     local value = entry.when()
@@ -147,6 +151,11 @@ local function When(class, entry)
   return value
 end
 R.When = When
+
+-- Whether an item shows in dungeons and raids only, on top of its "when" (only items that offer it, on by default).
+function R.InstanceOnly(class, entry)
+  return entry.instanceOnly == true and Setting(class, entry, "instanceOnly") ~= false
+end
 
 -- Whether the class has forms an item can be limited to (Druid, Priest).
 function R.Forms(class)
@@ -189,7 +198,9 @@ function R.Order()
     end
   else
     for _, entry in ipairs(catalogue) do
-      if entry.default then out[#out + 1] = entry.key end
+      local default = entry.default
+      if type(default) == "function" then default = default(entry) end
+      if default then out[#out + 1] = entry.key end
     end
   end
   return out
@@ -269,12 +280,24 @@ local function Resolve(buff)
   return name, ids
 end
 
+-- Whether you know a buff's spell: in your spellbook by name, or, for an item with knownByID, any of its IDs (a
+-- profession's spells may not be listed in the spellbook's class pages).
+local function KnowsBuff(entry, buff, name)
+  if name and P.Spells.Knows(name) then return true end
+  if entry.knownByID then
+    for _, id in ipairs(buff.nameIDs) do
+      if P.Spells.KnowsID(id) then return true end
+    end
+  end
+  return false
+end
+
 -- Whether you can cast an item (any of its choices, or any of its names).
 function R.Knows(entry)
   if entry.known then return entry.known() end
   for _, buff in ipairs(entry.choices or { entry }) do
     local name = P.Spells.Name(buff.nameIDs, true)
-    if name and P.Spells.Knows(name) then return true end
+    if KnowsBuff(entry, buff, name) then return true end
     for _, id in ipairs(buff.alsoNameIDs or {}) do
       local also = P.Spells.Name({ id }, true)
       if also and P.Spells.Knows(also) then return true end
@@ -296,6 +319,13 @@ function R.Icon(entry)
     if s.reminder == entry and s.iconID then return P.SpellIcon(s.iconID) or 134400 end
   end
   local buff = entry.choices and entry.choices[1] or entry
+  -- Not built (e.g. in the Add list): the first choice you know.
+  for _, choice in ipairs(entry.choices or {}) do
+    if KnowsBuff(entry, choice, P.Spells.Name(choice.nameIDs, true)) then
+      buff = choice
+      break
+    end
+  end
   return P.SpellIcon(buff.nameIDs[1]) or 134400
 end
 
@@ -390,8 +420,9 @@ local function Prepare(entry)
   local entries = {}
   for _, buff in ipairs(entry.choices or { entry }) do
     local name, ids = Resolve(buff)
-    -- Missing items need a buff you can cast; a "while up" item shows the buff whoever cast it.
-    if name and next(ids) and (mode == "up" or P.Spells.Knows(name)) then
+    -- Missing items need a buff you can cast, or an item that says itself when it's yours to have (`known`: a
+    -- food's buff); a "while up" item shows the buff whoever cast it.
+    if name and next(ids) and (mode == "up" or KnowsBuff(entry, buff, name) or (entry.known and entry.known())) then
       entries[#entries + 1] = { buff = buff, choice = entry.choices and buff.key or nil, ids = ids }
     end
   end
@@ -654,6 +685,7 @@ end
 --   outside  in and out of combat, but not in rest areas out of combat (combat beats rest areas and campfires: a
 --            world boss pulled into Stormwind, a tiger dragged to your campfire)
 --   out      out of combat only
+--   field    out of combat only, and not in rest areas
 --   always   in and out of combat, rest areas too
 local function WhenAllows(when, delay, resting)
   if when == "combat" then
@@ -664,6 +696,9 @@ local function WhenAllows(when, delay, resting)
     end
   elseif when == "out" then
     if fighting then return false, "in combat" end
+  elseif when == "field" then
+    if fighting then return false, "in combat" end
+    if resting then return false, "rest area" end
   elseif when == "outside" then
     if resting and not fighting then return false, "rest area" end
   end
@@ -739,6 +774,9 @@ function R.Update()
       local reminder = slot.reminder
       local when, delay = When(classFile, reminder)
       local show, hiddenBy = WhenAllows(when, delay, resting)
+      if show and R.InstanceOnly(classFile, reminder) and not inInstance then
+        show, hiddenBy = false, "not in a dungeon or raid"
+      end
       -- hiddenBy: why the item is hidden, for the debug companion ("rest area", "not in combat", "condition", ...).
       slot.hiddenBy = hiddenBy
       local answer = FormAllows(reminder)
@@ -857,10 +895,53 @@ function R.AtCampfire()
   return campfire
 end
 
+-- Every class's items, after the class's own (so by default last, farthest from your character). IDs from the game
+-- client's tables (wago.tools, product wowf).
+local FIND_MINERALS, FIND_HERBS = { 2580, 8388 }, { 2383, 8387 }
+local SHARED = {
+  -- No tracking on: any tracking counts, since only one runs at a time (the spells' tooltips; a tracking spell is a
+  -- buff on you without an end). The icon is the last one of yours seen on you, before any the first you know. In
+  -- the default list for a Hunter, a miner and a herbalist who know a tracking spell; others may add it.
+  { key = "tracking", warn = 0, anyChoice = true, knownByID = true, defaultWhen = "field",
+    settingsHint = "Any tracking counts; the icon is the last one you used.",
+    label = function() return "Tracking" end,
+    default = function(entry)
+      if classFile == "HUNTER" then return R.Knows(entry) end
+      return R.Knows({ choices = { { nameIDs = FIND_MINERALS }, { nameIDs = FIND_HERBS } }, knownByID = true })
+    end,
+    choices = {
+      { key = "trackBeasts", nameIDs = { 1494 } },
+      { key = "findMinerals", nameIDs = FIND_MINERALS },
+      { key = "findHerbs", nameIDs = FIND_HERBS },
+      { key = "trackHumanoids", nameIDs = { 19883, 5225 } },
+      { key = "trackUndead", nameIDs = { 19884 } },
+      { key = "trackHidden", nameIDs = { 19885 } },
+      { key = "trackElementals", nameIDs = { 19880 } },
+      { key = "trackDemons", nameIDs = { 19878 } },
+      { key = "trackGiants", nameIDs = { 19882 } },
+      { key = "trackDragonkin", nameIDs = { 19879 } },
+      { key = "senseUndead", nameIDs = { 5502 } },
+      { key = "senseDemons", nameIDs = { 5500 } },
+      { key = "findTreasure", nameIDs = { 2481 } },
+      { key = "findFish", nameIDs = { 43308 } },
+    } },
+  -- No food buff: every "Well Fed" (nearly all last 15 minutes). Anyone can eat, so it's offered to everyone. In
+  -- dungeons and raids only by default: out in the world so short a buff would be missing most of the time.
+  { key = "wellFed", warn = 120, defaultWhen = "field", instanceOnly = true, known = function() return true end,
+    nameIDs = { 1249519, 19705, 19706, 19708, 19709, 19710, 19711, 24799, 24870, 25694, 25941, 1225778, 1225779,
+      1225780, 1225782, 1248406, 1248420, 1248421, 1248422, 1248688, 1249520, 1249521, 1249523, 1249907, 1249926,
+      1249927, 1283082, 1294007, 1302064, 1319310 } },
+}
+
 -- Called by a class module once, at login, with its catalogue (see the top of this file).
 function R.Register(class, entries)
-  classFile, catalogue, byKey = class, entries, {}
-  for _, entry in ipairs(entries) do byKey[entry.key] = entry end
+  classFile, catalogue, byKey = class, {}, {}
+  for _, list in ipairs({ entries, SHARED }) do
+    for _, entry in ipairs(list) do
+      catalogue[#catalogue + 1] = entry
+      byKey[entry.key] = entry
+    end
+  end
   -- Entering the world or a new zone: whether it's a dungeon or raid (for rules like Inner Fire's in dungeons).
   P:On("PLAYER_ENTERING_WORLD", function()
     ReadInstance()

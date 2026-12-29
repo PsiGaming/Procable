@@ -241,6 +241,8 @@ RESTING = false
 function IsResting() return RESTING end
 ONTAXI = false
 function UnitOnTaxi() return ONTAXI end
+DEAD = false  -- you're dead or a ghost
+function UnitIsDeadOrGhost() return DEAD end
 CVARS = { nameplateShowEnemies = "0", nameplateMaxDistance = "45" }
 function GetCVar(name) return CVARS[name] end
 function GetCVarBool(name) return CVARS[name] == "1" end

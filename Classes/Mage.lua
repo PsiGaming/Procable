@@ -25,8 +25,9 @@ local REMINDERS = {
     { key = "iceArmor", nameIDs = { 7302, 7320, 10219, 10220 } },
     { key = "frostArmor", nameIDs = { 168, 7300, 7301 } },
   } },
-  { key = "arcaneIntellect", default = true, nameIDs = { 1459, 1460, 1461, 10156, 10157 }, alsoNameIDs = { 23028 },
-    warn = 180 },
+  -- Every rank, then the ranked copies from other sources: another Mage's counts too (see Reminders.lua).
+  { key = "arcaneIntellect", default = true, nameIDs = { 1459, 1460, 1461, 10156, 10157, 16876, 364161 },
+    alsoNameIDs = { 23028 }, warn = 180 },
   { key = "manaShield", show = "up", nameIDs = { 1463 } },
   { key = "fireWard", show = "up", nameIDs = { 543 } },
   { key = "frostWard", show = "up", nameIDs = { 6143 } },

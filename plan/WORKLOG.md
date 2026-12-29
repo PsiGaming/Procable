@@ -2,6 +2,17 @@
 
 What was done and released when. Newest first. The current design is in `DESIGN.md`; this file is history.
 
+## 2026-12-29: `0.1-test.23` published (Tracking, Well Fed, every buff rank, hidden while dead)
+
+**Released:** `v0.1-test.23` (GitHub pre-release; the author named it, there is no test.22). Tested with stubbed WoW functions only; **not yet seen in game** at release.
+
+- **Tracking and Well Fed**: items every class has (DESIGN.md §11 "Items every class has"), the new "when" choice "Out of combat, not in rest areas", "Only in dungeons and raids".
+- **Every rank of others' buffs written**: in a battleground another Druid's level 60 Mark of the Wild didn't count, the reminder stayed up all game. Suspected: ranks can't be learned there because buffs are hidden out of combat too. Also Thorns, Fortitude, Divine Spirit, Shadow Protection, Arcane Intellect.
+- **Druid**: Omen of Clarity (Clearcasting) and Eclipse in the Add list.
+- **The Situational area hides while dead or a ghost**, by opacity (flights too now); the seal's sounds stay silent meanwhile.
+- The author: the Situational editor works as intended, no major issues noticed.
+- Tests: new scenarios `ranks.lua` (DRUID, PRIEST) and `shared.lua` (every class); `seal.lua` covers death.
+
 ## 2026-12-18: `0.1-test.21e` published (Procable's own sounds, the reset asks first)
 
 **Released:** `v0.1-test.21e` (GitHub pre-release; the author's name: "d" skipped). Tested with stubbed WoW functions only; **not yet seen in game** at release.

@@ -178,9 +178,11 @@ function M:SealMissing()
 end
 
 -- The "missing" sound (the icon is the game's, see the top of this file): whenever the seal's place is on screen,
--- like the "about to run out" one (in a fight, in the wait after it, outside rest areas).
+-- like the "about to run out" one (in a fight, in the wait after it, outside rest areas). Neither plays while the
+-- whole area is hidden (dead, on a flight path).
 function M:MissingAlert()
   local fighting = P.InCombat()
+  if P:SituationalHidden() then return end
   if self:SealShown(fighting) and self:SealMissing() and P:Get("classes.PALADIN.seal.sound") then
     local result = P:PlaySound(P:Get("classes.PALADIN.seal.missingSound"), "missing") or {}
     result.what, result.combat = "seal missing", fighting or nil
@@ -200,6 +202,7 @@ function M:Schedule()
   if warnAt > now then
     timers.warn = C_Timer.NewTimer(warnAt - now, function()
       timers.warn = nil
+      if P:SituationalHidden() then return end
       if M:SealShown(P.InCombat()) and P:Get("classes.PALADIN.seal.sound") and not M:SealMissing() then
         local result = P:PlaySound(P:Get("classes.PALADIN.seal.refreshSound"), "refresh") or {}
         result.what, result.combat = "seal refresh", P.InCombat() or nil

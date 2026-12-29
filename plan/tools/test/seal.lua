@@ -87,9 +87,23 @@ P:Set("classes.PALADIN.seal.activeScale", nil)
 P:Set("classes.PALADIN.seal.activeAlpha", nil); wipe(SLOTS); rebuild()
 
 local area = P.areas.situational
-print("flight: before", tostring(area.shown))
-ONTAXI = true; fire("PLAYER_CONTROL_LOST"); print("  flight starts", tostring(area.shown))
-ADVANCE(NOW + 2); print("  a second later", tostring(area.shown))
-ONTAXI = false; fire("PLAYER_CONTROL_GAINED"); print("  landed", tostring(area.shown))
-ONTAXI = false; fire("PLAYER_CONTROL_LOST"); ADVANCE(NOW + 2); print("  control lost without a flight (a stun)", tostring(area.shown))
+local function visible() return tostring(area.shown and area.alpha == 1) end
+print("flight: before", visible())
+ONTAXI = true; fire("PLAYER_CONTROL_LOST"); print("  flight starts", visible())
+ADVANCE(NOW + 2); print("  a second later", visible())
+ONTAXI = false; fire("PLAYER_CONTROL_GAINED"); print("  landed", visible())
+ONTAXI = false; fire("PLAYER_CONTROL_LOST"); ADVANCE(NOW + 2); print("  control lost without a flight (a stun)", visible())
+
+-- Death: hidden from dying to being alive again, a released spirit included; no seal sounds meanwhile.
+fight(true); fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 20154); wipe(SOUNDS)
+print("death: alive in a fight", visible())
+DEAD = true; fire("PLAYER_DEAD"); print("  died in the fight", visible())
+ADVANCE(NOW + 40); print("  40 s later (the seal's time is up): sounds", #SOUNDS)
+P:ApplyLayout(); print("  the layout applied again", visible())
+DEAD = false; fire("PLAYER_ALIVE"); print("  resurrected in the fight", visible())
+fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 20154); ADVANCE(NOW + 40); print("  a seal running out alive: sounds", #SOUNDS)
+fight(false)
+DEAD = true; fire("PLAYER_DEAD"); fire("PLAYER_ALIVE"); print("  released (a ghost)", visible())
+fire("PLAYER_UNGHOST"); print("  back alive, the flag a moment late", visible())
+DEAD = false; ADVANCE(NOW + 2); print("  a second later", visible())
 for _, l in ipairs(OUT) do if l:find("error") then print("ERR", l) end end

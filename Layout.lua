@@ -58,8 +58,12 @@ function P:ApplyLayout()
     local scale = self:Get("areas." .. key .. ".scale")
     area:SetScale(scale)
     -- The Situational area's opacity is its items' default: each item has its own (Reminders.lua), so the area
-    -- itself stays at full opacity and its countdowns at theirs.
-    area:SetAlpha(key == "situational" and 1 or self:Get("areas." .. key .. ".alpha"))
+    -- itself stays at full opacity and its countdowns at theirs (or at none while it's hidden, see below).
+    if key == "situational" then
+      area:SetAlpha(self:SituationalHidden() and 0 or 1)
+    else
+      area:SetAlpha(self:Get("areas." .. key .. ".alpha"))
+    end
     area:SetSize(self:AreaSize(key))
     area:ClearAllPoints()
     area:SetPoint("CENTER", self.anchor, "CENTER", self:Get("areas." .. key .. ".x") / scale - Growth(key) / 2,
@@ -269,25 +273,36 @@ P:On("PLAYER_REGEN_DISABLED", function()
   end
 end)
 
--- On a flight path the Situational area hides: nothing in it can be acted on while flying (buffs, seals). Whether
--- you're on one (UnitOnTaxi) is read when the game takes control of your character and when it gives it back (a
--- flight's start and end), once more a second later in case the flag follows the event, and on entering the world.
--- Boats and zeppelins can't be told apart from standing on the ground (the game has no function for them).
-local onTaxi = false
-local function CheckTaxi()
-  local ok, flying = pcall(UnitOnTaxi, "player")
-  if not ok or P.IsSecret(flying) then return end
-  flying = flying == true
-  if flying == onTaxi then return end
-  onTaxi = flying
-  local area = P.areas and P.areas.situational
-  if area then area:SetShown(not flying) end
-  P:Debug("taxi", { on = flying })
+-- On a flight path and while dead (or a ghost) the Situational area hides: nothing in it can be acted on then (buffs,
+-- seals). Each state is read on the events around its start and end, once more a second later in case the flag
+-- follows the event, and on entering the world. The area hides by its opacity, not Hide(): you die and get
+-- resurrected in fights, and the area holds the game's aura displays.
+-- Flights: the game takes control of your character and gives it back. Boats and zeppelins can't be told apart from
+-- standing on the ground (the game has no function for them).
+-- Death: PLAYER_ALIVE comes when you're resurrected and when you release your spirit (still a ghost then),
+-- PLAYER_UNGHOST when a ghost is back alive. Feign Death fires none of these, so it's never read as dead.
+local hiddenBy = {}  -- debug kind ("taxi", "dead") -> true while it hides the area
+
+function P:SituationalHidden()
+  return next(hiddenBy) ~= nil
 end
-local function CheckTaxiSoon()
-  CheckTaxi()
-  C_Timer.After(1, CheckTaxi)
+
+local function HideWhile(kind, unitFunction, events)
+  local function Check()
+    local ok, on = pcall(unitFunction, "player")
+    if not ok or P.IsSecret(on) then return end
+    on = on == true
+    if on == (hiddenBy[kind] == true) then return end
+    hiddenBy[kind] = on or nil
+    local area = P.areas.situational
+    if area then area:SetAlpha(P:SituationalHidden() and 0 or 1) end
+    P:Debug(kind, { on = on })
+  end
+  local function CheckSoon()
+    Check()
+    C_Timer.After(1, Check)
+  end
+  for _, event in ipairs(events) do P:On(event, CheckSoon) end
 end
-P:On("PLAYER_CONTROL_LOST", CheckTaxiSoon)
-P:On("PLAYER_CONTROL_GAINED", CheckTaxiSoon)
-P:On("PLAYER_ENTERING_WORLD", CheckTaxiSoon)
+HideWhile("taxi", UnitOnTaxi, { "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED", "PLAYER_ENTERING_WORLD" })
+HideWhile("dead", UnitIsDeadOrGhost, { "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_ENTERING_WORLD" })

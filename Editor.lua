@@ -98,6 +98,7 @@ local WHEN_CHOICES = {
   { key = "delay", label = "In combat, then a delay" },
   { key = "outside", label = "Outside rest areas" },
   { key = "out", label = "Out of combat only" },
+  { key = "field", label = "Out of combat, not in rest areas" },
   { key = "always", label = "Always" },
 }
 local WHEN_LABEL = {}
@@ -168,6 +169,11 @@ local function BuildPanel(key)
     end, function(v) P:Set(path .. "delay", v); R().Update(); P:SyncOptions() end, R().AreaDelay)
     L:Text("The delay applies to \"In combat, then a delay\": it stays this long after a fight.",
       "GameFontDisableSmall")
+    if entry.instanceOnly then
+      L:Check("Only in dungeons and raids", "Ticked: never shows outside a dungeon or raid. Unticked: everywhere the "
+        .. "choice above allows.", function() return R().InstanceOnly(class, entry) end,
+        function(on) P:Set(path .. "instanceOnly", on); R().Update(); P:SyncOptions() end)
+    end
   end
 
   local forms = R().Forms(class)

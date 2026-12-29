@@ -40,7 +40,10 @@ local INNER_FIRE = { 588 }
 -- from the game client's tables (plan/tools/wago/selfbuffs.py; racial buffs only show for those who have them).
 local REMINDERS = {
   -- warn: the rebuff warning's default, seconds before the buff ends.
-  { key = "fortitude", default = true, nameIDs = { 1243 }, alsoNameIDs = { 21562 }, warn = 180 },
+  -- Buffs another Priest may cast on you have every rank written, not only rank 1 (see Reminders.lua), from the game
+  -- client's tables (wago.tools, product wowf), ranked copies from other sources included.
+  { key = "fortitude", default = true, nameIDs = { 1243, 1244, 1245, 2791, 10937, 10938, 23947, 23948 },
+    alsoNameIDs = { 21562, 21564, 450086 }, warn = 180 },
   -- Inner Fire: when it shows is a setting (in combat and 10 s after, or also out of combat outside rest areas), and
   -- in dungeons and raids a rule of its own can replace it (out of combat only by default: mid-pull a healer's mana
   -- goes to heals; or in combat only, or always).
@@ -52,16 +55,17 @@ local REMINDERS = {
       return P:Get(path .. "when") == "outside" and "outside" or "combat"
     end },
   -- Discipline talent, 60 minutes on Forever (Method: on everyone with a mana bar); Prayer of Spirit counts.
-  { key = "divineSpirit", default = true, nameIDs = { 14752 }, alsoNameIDs = { 27681 }, warn = 180 },
+  { key = "divineSpirit", default = true, nameIDs = { 14752, 14818, 14819, 27841, 16875 },
+    alsoNameIDs = { 27681 }, warn = 180 },
   -- Shadow (talent; Method: Shadowform halves your Shadow spells' cost): only Priests who have it (known spell); no
   -- end, so no rebuff warning. In combat and for 10 s after it by default.
   { key = "shadowform", default = true, nameIDs = { 15473 }, warn = 0, defaultWhen = "delay", defaultDelay = 10 },
-  { key = "renew", show = "up", nameIDs = { 139 } },
+  { key = "renew", show = "up", nameIDs = { 139, 6074, 6075, 6076, 6077, 6078, 10927, 10928, 10929, 25315 } },
   { key = "fade", show = "up", nameIDs = { 586 } },
   { key = "innerFocus", show = "up", nameIDs = { 14751 } },
   { key = "powerInfusion", show = "up", nameIDs = { 10060 }, upAnyone = true },
   { key = "fearWard", nameIDs = { 6346 } },
-  { key = "shadowProtection", nameIDs = { 976 } },
+  { key = "shadowProtection", nameIDs = { 976, 10957, 10958, 16874 }, alsoNameIDs = { 27683 } },
   { key = "shadowguard", nameIDs = { 18137 } },
   { key = "touchOfWeakness", nameIDs = { 2652 } },
   { key = "elunesGrace", show = "up", nameIDs = { 2651 } },

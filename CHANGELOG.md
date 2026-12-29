@@ -2,6 +2,16 @@
 
 Newest first. Every version is a test build (a GitHub pre-release, installed with WowUp).
 
+## 0.1-test.23 (2026-12-29)
+
+- New Situational item for every class Procable supports, **Tracking**: reminds you when no tracking is on (Find Minerals, Find Herbs, a Hunter's tracking, Sense Undead, ...). Any tracking counts; the icon is the last one you used. Shows out of combat, not in rest areas. In the row by default for Hunters, miners and herbalists; others with a tracking spell can add it with "+".
+- New Situational item for every class Procable supports, **Well Fed**: reminds you when you have no food buff, with a countdown in its last 2 minutes. Out of combat, and only in dungeons and raids unless you untick that. Add it with "+".
+- If you've changed your Situational bar, new items don't appear on it by themselves: add them with "+" on your class page.
+- Druid: Omen of Clarity (its Clearcasting) and Eclipse can be added to the Situational area with "+", shown while they're up.
+- Buffs from other players count at every rank: another Druid's higher Mark of the Wild could leave the "missing" icon up, for example in a battleground. Also for Thorns, Power Word: Fortitude, Divine Spirit, Shadow Protection (Prayer of Shadow Protection counts now too) and Arcane Intellect.
+- The Situational area hides while you're dead or a ghost, and the Paladin's seal sounds stay silent then and on flight paths.
+- New choice for when an item shows: "Out of combat, not in rest areas".
+
 ## 0.1-test.21e (2026-12-18)
 
 - Sounds: Procable now has its own sounds and needs no other addon for them. All 16 sounds from Pally Seal Cooldowns (Glass ping, Double chime, Gentle chime, Bright bell, Holy shimmer, ...), each also in a "Loud" version, come with Procable, plus more of Blizzard's own (Whisper, Soft UI click, and five "Game:" sounds). Defaults: Glass ping when the seal is about to run out, Double chime when it's missing, whether or not Pally Seal Cooldowns is installed (without it, the defaults used to become Blizzard sounds).

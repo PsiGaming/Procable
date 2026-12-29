@@ -12,8 +12,8 @@
 -- Name IDs: the Lacerate list, Rip 1079 and Frenzied Regeneration 22842 are from a TellMeWhen Druid profile
 -- (Forever IDs); a Warrior's Lacerate in that list never gets in, because your own spells' IDs come only from your
 -- spellbook and your own casts (P.Spells). Faerie Fire 770/778/9749/9907, Rake 1822, Moonfire 8921, Insect Swarm
--- 5570, Demoralizing Roar 99, Mark of the Wild 1126, Gift of the Wild 21849, Thorns 467 are original Vanilla's, not
--- yet confirmed for Forever.
+-- 5570, Demoralizing Roar 99 are original Vanilla's, not yet confirmed for Forever. The Situational items' IDs are
+-- from the game client's tables (wago.tools, product wowf).
 
 local _, P = ...
 
@@ -48,11 +48,20 @@ local ORDER = { "faerieFire", "demoralizingRoar", "demoralizingShout", "lacerate
 local REMINDERS = {
   { key = "frenziedRegeneration", show = "up", default = true, nameIDs = { 22842 },
     enabledPath = "classes.DRUID.frenziedRegeneration.enabled" },
-  { key = "markOfTheWild", default = true, nameIDs = { 1126 }, alsoNameIDs = { 21849 }, warn = 180 },
-  { key = "thorns", default = true, nameIDs = { 467 }, warn = 90,
+  -- Every rank is written, not only rank 1: another Druid's may be one you don't have (see Reminders.lua). Ranks 1-7,
+  -- then the same buff from other sources (rank 6 and 7 copies in the game client's tables).
+  { key = "markOfTheWild", default = true, nameIDs = { 1126, 5232, 6756, 5234, 8907, 9884, 9885, 16878, 24752,
+    364163, 1291335, 1310503 }, alsoNameIDs = { 21849, 21850 }, warn = 180 },
+  { key = "thorns", default = true, nameIDs = { 467, 782, 1075, 8914, 9756, 9910, 16877 }, warn = 90,
     formsDefault = { bear = true, cat = true, moonkin = true } },
-  { key = "regrowth", show = "up", nameIDs = { 8936 } },
-  { key = "rejuvenation", show = "up", nameIDs = { 774 } },
+  -- Procs. Omen of Clarity is a passive; the buff it gives is Clearcasting. Eclipse is a talent whose buff has the
+  -- same name. Neither buff is in the spellbook, so whether you have them is asked of the passive and the talent.
+  { key = "omenOfClarity", show = "up", nameIDs = { 16870 }, known = function() return P.Spells.KnowsID(16864) end,
+    label = function() return P.SpellName(16864) or "Omen of Clarity" end },
+  { key = "eclipse", show = "up", nameIDs = { 408255 }, known = function() return P.Spells.KnowsID(408248) end },
+  { key = "regrowth", show = "up", nameIDs = { 8936, 8938, 8939, 8940, 8941, 9750, 9856, 9857, 9858 } },
+  { key = "rejuvenation", show = "up", nameIDs = { 774, 1058, 1430, 2090, 2091, 3627, 8910, 9839, 9840, 9841,
+    25299 } },
   { key = "barkskin", show = "up", nameIDs = { 22812 } },
   { key = "dash", show = "up", nameIDs = { 1850 } },
   { key = "naturesGrasp", show = "up", nameIDs = { 16689 } },
