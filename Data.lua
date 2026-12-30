@@ -58,7 +58,13 @@ P.profileDefaults = {
     -- Target spells (classes.<CLASS>.target.<key>) and reminders (classes.<CLASS>.reminders.<key>) default to on
     -- and "yours only" in code (Target.lua, Reminders.lua); a spell can default to "anyone's" (Curse of the Elements).
     -- Thorns missing: in every form but caster by default; per form in the Situational editor.
+    -- Eclipse's charges on the left arc, in combat and `delay` seconds after; timerArc: the thin arc with its time
+    -- left; number: the seconds left below the arc, in the last numberSeconds (15: the whole time). The colour is
+    -- the Eclipse icon's dark turquoise, brightened (its own is about as dark as the empty pieces); the timer's is the
+    -- pale silver-blue of the icon's rim.
     DRUID = { frenziedRegeneration = { enabled = true },
+      eclipseReticle = { enabled = true, color = { 0.03, 0.55, 0.65 }, alpha = 0.95, trackAlpha = 0.3, delay = 15,
+        timerArc = true, timerColor = { 0.78, 0.85, 0.96 }, number = true, numberSeconds = 15 },
       reminders = { thorns = { forms = { bear = true, cat = true, moonkin = true } } } },
     -- Inner Fire's charges (20, unconfirmed for Forever) on the left arc, orange-yellow. Power Word: Shield is every class's (shieldArc below, Shield.lua).
     PRIEST = { innerFireReticle = { enabled = true, maxCharges = 20, color = { 1, 0.65, 0.15 }, alpha = 0.95,

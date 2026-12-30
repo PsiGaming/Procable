@@ -2,6 +2,12 @@
 
 Newest first. Every version is a test build (a GitHub pre-release, installed with WowUp).
 
+## 0.1-test.24 (2026-12-30)
+
+- Restart the game after this update: it adds new texture files, which a `/reload` may not load.
+- Druid: Eclipse as an arc left of your character, with the Eclipse talent (Balance). Four pieces, one per charge: Wrath fills two, Starfire empties one; empty pieces stay faintly visible. A thin arc on the outer edge drains with the time left, and the seconds left show as a number below; switch either off, or change the colours, on the Druid page. It shows in combat and for 15 seconds after (adjustable). Eclipse's icon stays available for the Situational area.
+- Druid: the default Situational row is now, from the right: Frenzied Regeneration, Barkskin, Omen of Clarity, Mark of the Wild, Thorns (and Tracking for miners and herbalists). If you've changed your bar it stays as it is; "Reset this bar to its defaults" gives you the new one.
+
 ## 0.1-test.23 (2026-12-29)
 
 - New Situational item for every class Procable supports, **Tracking**: reminds you when no tracking is on (Find Minerals, Find Herbs, a Hunter's tracking, Sense Undead, ...). Any tracking counts; the icon is the last one you used. Shows out of combat, not in rest areas. In the row by default for Hunters, miners and herbalists; others with a tracking spell can add it with "+".

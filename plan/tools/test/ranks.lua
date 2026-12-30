@@ -48,6 +48,7 @@ if CLASS == "DRUID" then
     end
     return #found > 0 and table.concat(found, ", ") or "neither"
   end
+  R.Remove("omenOfClarity")  -- in the default row: taken out to see it offered
   print("unknown to the character, offered:", Offered())
   assert(Offered() == "neither")
   KNOWN[16864], KNOWN[408248] = true, true

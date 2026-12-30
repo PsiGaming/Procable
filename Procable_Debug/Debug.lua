@@ -267,7 +267,10 @@ end
 local function LayoutSlots()
   local list = {}
   if P.Reminders and P.Reminders.DebugSlots then
-    for _, s in ipairs(P.Reminders.DebugSlots() or {}) do list[#list + 1] = s end
+    -- Not the "while up" items: no missing icon and no warning window, and a short proc would fill the log.
+    for _, s in ipairs(P.Reminders.DebugSlots() or {}) do
+      if s.mode ~= "up" then list[#list + 1] = s end
+    end
   end
   local module = P.ClassModule and P:ClassModule()
   if module and module.DebugSlots then

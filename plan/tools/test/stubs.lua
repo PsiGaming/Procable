@@ -112,6 +112,7 @@ function Obj.method(self, k, ...)
   if k == "SetDurationText" then rawset(self, "durationText", a[2]); return end
   if k == "SetMinMaxValues" then rawset(self, "minmax", { a[1], a[2] }); return end
   if k == "SetApplicationBar" then rawset(self, "appBar", a[1]); rawset(self, "appBarOptions", a[2]); return end
+  if k == "SetDurationBar" then rawset(self, "durationBar", a[1]); rawset(self, "durationBarOptions", a[2]); return end
   if k == "SetUnit" then rawset(self, "unit", a[1]); return end
   return nil
 end
@@ -172,7 +173,7 @@ SOUNDKIT = { READY_CHECK = 8960, RAID_WARNING = 8959, ALARM_CLOCK_WARNING_3 = 12
 function CreateColor(r, g, b, a) return { r = r, g = g, b = b, a = a } end
 C_StringUtil = { CreateNumericRuleFormatter = function() local f = {}; f.SetBreakpoints = function(self, p) self.points = p end; return f end }
 C_CurveUtil = { CreateColorCurve = function() local c = { pts = {} }; c.SetType = function() end; c.AddPoint = function(self, x, col) self.pts[#self.pts+1] = col end; return c end }
-Enum = { NumericRuleFormatRounding = { Up = 1 }, LuaCurveType = { Step = 1 }, DurationTextBindingProperty = { RemainingDuration = 0 }, SpellBookSpellBank = { Player = 0 } }
+Enum = { StatusBarTimerDirection = { ElapsedTime = 0, RemainingTime = 1 }, NumericRuleFormatRounding = { Up = 1 }, LuaCurveType = { Step = 1 }, DurationTextBindingProperty = { RemainingDuration = 0 }, SpellBookSpellBank = { Player = 0 } }
 MinimalSliderWithSteppersMixin = { Event = { OnValueChanged = "OnValueChanged" } }
 local names = { [20154] = "Seal of Righteousness", [21084] = "Seal of Righteousness", [20375] = "Seal of Command", [20424] = "Seal of Command", [21082] = "Seal of the Crusader", [20164] = "Seal of Justice", [20165] = "Seal of Light", [20166] = "Seal of Wisdom", [1311649] = "Seal of Fury", [20271] = "Judgement", [642] = "Divine Shield", [659] = "Divine Shield", [1020] = "Divine Shield", [13874] = "Divine Shield", [498] = "Divine Protection", [5573] = "Divine Protection",
   [5422] = "Lacerate", [24118] = "Lacerate", [414644] = "Lacerate", [1079] = "Rip", [9492] = "Rip", [22842] = "Frenzied Regeneration",

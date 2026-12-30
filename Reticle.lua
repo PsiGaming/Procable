@@ -3,9 +3,13 @@
 -- plan/tools/make_arcs.py); each arc is a vertical status bar using that texture, so the game reveals it from the
 -- bottom up: full at the top, draining downwards.
 --
--- Two kinds:
+-- Three kinds:
 --   stack arc   the buff's stack count (Inner Fire's charges). Blizzard's "application bar": the game sets the bar
 --               from 0 to the maximum and to the current stacks itself, also in combat. Shown while the buff is up.
+--   segment arc a buff of up to four stacks you build and spend (Eclipse): the stack arc in four pieces, over faint
+--               empty pieces of Procable's own that stay while the buff is gone (the module decides when the whole
+--               arc shows). With it, both optional and filled by the game too: a thin arc on its outer edge that
+--               drains with the buff's time left (Blizzard's "duration bar") and the seconds left as a number below.
 --   absorb arc  a shield's remaining absorb (Power Word: Shield, a Voidwalker's Sacrifice): full when the shield
 --               lands, draining as it absorbs. Its 100% is your total absorb at the moment a shield lands (a sign of
 --               the shield and a change of the total in the same moment; see "Signs of a landing" below), its value
@@ -73,6 +77,7 @@ end
 function R.Clear(state)
   P.Auras.Clear(state.reticleContainer)
   state.reticleContainer = nil
+  if state.reticleTrack then state.reticleTrack:Hide() end
   for i = #absorbArcs, 1, -1 do
     local arc = absorbArcs[i]
     if arc.state == state then
@@ -88,6 +93,59 @@ function R.StackArc(state, key, side, ids, filter, maxStacks, color, alpha, trac
   if not container then return end
   P.Auras.AddStackBarSlot(container, key, filter, ids, state.reticleHolder, maxStacks,
     function(button) return R.MakeArc(button, side, color, alpha, trackAlpha) end)
+end
+
+-- The textures' measures (plan/tools/make_arcs.py): their width, how far out the timer arc's bar moves, and how far
+-- from the texture's middle the arc's lower end is (towards your character).
+local TEXTURE_WIDTH, TIMER_SHIFT, FOOT = 64, 9, 22
+local NUMBER_SIZE = 18
+
+-- opts: color, alpha, trackAlpha (the empty pieces); timerColor: the thin timer arc's colour (nil: no timer arc);
+-- numberColor: the countdown number's (nil: no number), numberSeconds: from how many seconds left (nil: always).
+function R.SegmentArc(state, key, side, ids, filter, opts)
+  local container = Container(state)
+  if not container then return end
+  local gap, height, width = P:Get("reticle.gap"), P:Get("reticle.height"), P:Get("reticle.width")
+  local suffix = side < 0 and "Left" or "Right"
+  local holder = state.reticleHolder
+  -- The empty pieces: on the holder itself, so below the game's button and the bars in it.
+  local track = state.reticleTrack or holder:CreateTexture(nil, "BACKGROUND")
+  state.reticleTrack = track
+  track:SetTexture(TEXTURE .. "4" .. suffix)
+  track:SetVertexColor(0, 0, 0, opts.trackAlpha)
+  track:SetSize(width, height)
+  track:ClearAllPoints()
+  track:SetPoint("CENTER", P.anchor, "CENTER", side * gap, 0)
+  track:Show()
+  local function Bar(button, texture, color, x)
+    local bar = CreateFrame("StatusBar", nil, button)
+    bar:SetOrientation("VERTICAL")
+    bar:SetStatusBarTexture(TEXTURE .. texture .. suffix)
+    bar:SetStatusBarColor(color[1], color[2], color[3], opts.alpha)
+    bar:SetSize(width, height)
+    bar:SetPoint("CENTER", P.anchor, "CENTER", side * x, 0)
+    return bar
+  end
+  P.Auras.AddStackBarSlot(container, key, filter, ids, holder, 4, function(button)
+    -- The button covers the arcs and the number, so everything it shows is inside it.
+    local shift = TIMER_SHIFT * width / TEXTURE_WIDTH
+    button:ClearAllPoints()
+    button:SetSize(width + 2 * shift, height + NUMBER_SIZE + 8)
+    button:SetPoint("TOP", P.anchor, "CENTER", side * gap, height / 2)
+    if opts.timerColor then
+      local timer = Bar(button, "Timer", opts.timerColor, gap + shift)
+      pcall(button.SetDurationBar, button, timer, { direction = Enum.StatusBarTimerDirection.RemainingTime })
+    end
+    if opts.numberColor then
+      local number = button:CreateFontString(nil, "OVERLAY")
+      number:SetFont(STANDARD_TEXT_FONT, NUMBER_SIZE, "OUTLINE")
+      number:SetTextColor(opts.numberColor[1], opts.numberColor[2], opts.numberColor[3], opts.alpha)
+      number:SetPoint("TOP", P.anchor, "CENTER", side * (gap - FOOT * width / TEXTURE_WIDTH), -height / 2 - 2)
+      local formatter = P.Auras.SecondsFormatter(opts.numberSeconds)
+      if formatter then pcall(button.SetDurationText, button, number, { textFormatter = formatter }) end
+    end
+    return Bar(button, "4", opts.color, gap)
+  end)
 end
 
 ---------------------------------------------------------------------------
