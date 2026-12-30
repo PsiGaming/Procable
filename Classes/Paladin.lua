@@ -318,7 +318,7 @@ function M:Build()
   -- Its own step: whatever goes wrong there never stops the seal and Divine Shield (test.11-14 it did).
   P:Call("aura overlap warning", function() self:BuildOverlap() end)
   local area = P.areas.situational
-  local size = P:Get("iconSize")
+  local size = P.Reminders.IconSize("PALADIN", P.Reminders.Entry("seal"))
   -- The seal's square (holder: the countdown and the missing icon are inside it) at its place in the Situational
   -- row (P.Reminders places it), inside a plain frame over the area whose opacity shows it, when M:SealShown says
   -- (set by P.Reminders.Update through M:RowItems), as every row item's `shown`. The holder hangs from the item
@@ -433,6 +433,7 @@ function M:RowItems()
   if self.sealShown then self.sealShown:SetAlpha(0) end
   if self.holder and self.sealContainer then
     P.Reminders.SetOwnItem("seal", { anchor = self.holder, edge = { self.holder, "TOPLEFT", -spacing, 0 },
+      size = P.Reminders.IconSize("PALADIN", P.Reminders.Entry("seal")),
       active = function(fighting) return M:SealShown(fighting) end,
       onActive = function(on) M.sealShown:SetAlpha(on and 1 or 0) end })
   else

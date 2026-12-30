@@ -187,6 +187,12 @@ local function BuildPanel(key)
     end
   end
 
+  L:Heading("Size")
+  L:Slider("Size (1 = normal)", 0.5, 2, 0.05, function() return R().Scale(class, entry) end,
+    function(v) P:Set(path .. "scale", v); P:BuildClass() end)
+  L:Text("Its icon's own size, on top of the Situational area's scale (Layout page). The row closes up around it.",
+    "GameFontDisableSmall")
+
   if not entry.own then
     L:Heading("Opacity")
     if mode == "up" or mode == "both" then

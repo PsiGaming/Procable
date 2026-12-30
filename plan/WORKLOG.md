@@ -7,6 +7,7 @@ What was done and released when. Newest first. The current design is in `DESIGN.
 **Released:** `v0.1-test.24` (GitHub pre-release). Tested with stubbed WoW functions only; **not yet seen in game** at release.
 
 - **Eclipse as a segmented left arc** with a timer arc and a countdown number (DESIGN.md "Druid"; `R.SegmentArc`, new textures from `make_arcs.py`). Colours from the Eclipse icon (file 236151): its disc's dark turquoise brightened, its rim's silver-blue for the timer.
+- **A size per Situational icon** (50-200 %, DESIGN.md §11c), added the same day by publishing test.24 again under the same name (the author: nobody runs it yet).
 - **The Druid's default row**: Frenzied Regeneration, Barkskin, Omen of Clarity, Mark of the Wild, Thorns, Tracking.
 - Debug companion: no more `layout` entries for "while up" items (Eclipse had filled a third of them).
 - **The 2026-12-29 debug file** (test.23): no errors since the update, 0 refused shield arc writes in 146 fights, no refused row moves; Eclipse and Omen of Clarity seen working by the author; Gift of the Wild (both ranks) and rank 7 Mark of the Wild recognized; flights recorded. Not covered: Tracking, the Well Fed reminder, deaths. Some login builds take 70-175 ms, already so before test.23.

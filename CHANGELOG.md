@@ -5,6 +5,7 @@ Newest first. Every version is a test build (a GitHub pre-release, installed wit
 ## 0.1-test.24 (2026-12-30)
 
 - Restart the game after this update: it adds new texture files, which a `/reload` may not load.
+- Situational bar: every icon has its own size, from half to double (right-click it on your class page: "Size"), the Paladin's seal too. The row closes up around smaller and bigger icons, and their middles line up. The area's scale (Layout page) still sizes the whole row.
 - Druid: Eclipse as an arc left of your character, with the Eclipse talent (Balance). Four pieces, one per charge: Wrath fills two, Starfire empties one; empty pieces stay faintly visible. A thin arc on the outer edge drains with the time left, and the seconds left show as a number below; switch either off, or change the colours, on the Druid page. It shows in combat and for 15 seconds after (adjustable). Eclipse's icon stays available for the Situational area.
 - Druid: the default Situational row is now, from the right: Frenzied Regeneration, Barkskin, Omen of Clarity, Mark of the Wild, Thorns (and Tracking for miners and herbalists). If you've changed your bar it stays as it is; "Reset this bar to its defaults" gives you the new one.
 

@@ -36,7 +36,7 @@
 -- true: "while up" counts anyone's cast (otherwise yours only); settingsHint: where its other settings are;
 -- knownByID = true: known spells are also looked up by ID (KnowsBuff); instanceOnly = true: offers "only in
 -- dungeons and raids", on by default. `default` may be a function(entry). Items every class has: SHARED.
--- Settings per item: classes.<CLASS>.reminders.<key>.enabled, show, warn, when, delay, forms.<form>, alphaUp,
+-- Settings per item: classes.<CLASS>.reminders.<key>.enabled, show, warn, when, delay, forms.<form>, scale, alphaUp,
 -- alphaMissing ("default" or nil: the Situational area's); the list: classes.<CLASS>.situational.order.
 
 local _, P = ...
@@ -123,6 +123,15 @@ function R.Alpha(class, entry, look)
   local value = Setting(class, entry, "alpha" .. look)
   if type(value) ~= "number" then return R.AreaAlpha() end
   return value
+end
+
+-- An item's scale (1: the icon size of every area), and its icon's size with it.
+function R.Scale(class, entry)
+  return Setting(class, entry, "scale") or 1
+end
+
+function R.IconSize(class, entry)
+  return math.floor(P:Get("iconSize") * R.Scale(class, entry) + 0.5)
 end
 
 -- When an item shows ("combat", "delay", "outside", "out", "field", "always") and, for "delay", how many seconds
@@ -385,15 +394,19 @@ end
 -- What Procable hides itself (an item's "when", forms, conditions, the seal out of combat) is taken out of the
 -- chain by re-hanging the next item (our own frames, R.Update; also in combat). Its opacity is a separate plain
 -- frame per item (`shown`) that nothing of the game's hangs from, so hiding always works in combat.
--- Each built item: { anchor = our frame the row moves, edge = { region, point, x, y }: where the next item hangs }.
+-- Each built item: { anchor = our frame the row moves, edge = { region, point, x, y }: where the next item hangs,
+-- size = its icon's }. Icons may differ in size (each item's own scale): each takes its own width, and their middles
+-- line up. An item hangs by its top corner from the top of the one before it, so it's moved up by half of how much
+-- bigger it is; this holds whatever shows, since an item showing nothing keeps its top.
 
 local placedAt = setmetatable({}, { __mode = "k" })  -- frame -> where it hangs now (only moved on a change)
+local placedUp = setmetatable({}, { __mode = "k" })  -- frame -> how far it's moved up from there
 local rowStart  -- the row's start: the area's top right corner
-local function Place(frame, at)
-  if placedAt[frame] == at then return end
+local function Place(frame, at, up)
+  if placedAt[frame] == at and placedUp[frame] == up then return end
   frame:ClearAllPoints()
-  frame:SetPoint("TOPRIGHT", at[1], at[2], at[3] or 0, at[4] or 0)
-  placedAt[frame] = at
+  frame:SetPoint("TOPRIGHT", at[1], at[2], at[3] or 0, (at[4] or 0) + up)
+  placedAt[frame], placedUp[frame] = at, up
 end
 
 -- Moving the row's frames in combat isn't confirmed to be allowed (they hang from the game's sized displays): a
@@ -445,12 +458,14 @@ local function Prepare(entry)
   end
   local warn = mode == "missing" and R.Warn(classFile, entry) or 0
   return { reminder = entry, entries = entries, chosen = chosen, ids = ids, warn = warn, mode = mode,
+    size = R.IconSize(classFile, entry),
     alphaUp = R.Alpha(classFile, entry, "Up"), alphaMissing = R.Alpha(classFile, entry, "Missing") }
 end
 
 -- Builds one generic item's frames (see THE SITUATIONAL ROW).
-local function BuildItem(d, size, spacing)
+local function BuildItem(d, spacing)
   local area = P.areas.situational
+  local size = d.size
   local margin = spacing / 2
   -- shown: the item's opacity (what Procable hides itself), a plain frame over the area that nothing of the
   -- game's hangs from, so it can always be changed in combat (a frame hung from the game's countdown text
@@ -463,7 +478,7 @@ local function BuildItem(d, size, spacing)
   local reminder, chosen = d.reminder, d.chosen
   local key = "procable_reminder_" .. reminder.key
   local iconID = chosen.buff.nameIDs[1]
-  local item = { reminder = reminder, mode = d.mode, iconID = iconID }
+  local item = { reminder = reminder, mode = d.mode, iconID = iconID, size = size }
   local edge, holder, spot, container, clip, icon, upContainer
   -- A "while up" part: the game's row icon, yours only unless the item counts anyone's.
   if d.mode == "up" or d.mode == "both" then
@@ -532,26 +547,29 @@ BuildReminders = function()
   local size, spacing = P:Get("iconSize"), P:Get("rowSpacing")
   -- The swipe setting too: "while up" icons get theirs when built.
   local due, parts = {}, { tostring(size), tostring(spacing), tostring(PulseSeconds()), tostring(P:Get("swipe")) }
+  local width = 0  -- every item's icon and gap
   for _, key in ipairs(R.Order()) do
     local entry = byKey[key]
     if R.Enabled(classFile, entry) then
       if entry.own then
         due[#due + 1] = { own = key }
+        width = width + R.IconSize(classFile, entry) + spacing
         parts[#parts + 1] = "own:" .. key
       else
         local d = Prepare(entry)
         if d then
           due[#due + 1] = d
+          width = width + d.size + spacing
           local id = entry.key .. (d.chosen.choice and (":" .. d.chosen.choice) or "")
           P:Track("reminders", entry.key, d.ids)
           parts[#parts + 1] = table.concat({ id, P.Spells.Signature(d.ids), d.warn, d.mode,
-            tostring(d.alphaUp), tostring(d.alphaMissing) }, "/")
+            tostring(d.alphaUp), tostring(d.alphaMissing), d.size }, "/")
         end
       end
     end
   end
-  -- The Situational area is as wide as its items (Layout.lua).
-  P:SetSituationalSlots(#due)
+  -- The Situational area is as wide as its items (Layout.lua, in normal slots: a bigger icon counts for more).
+  P:SetSituationalSlots(width / (size + spacing))
   local new = table.concat(parts, ";")
   if new ~= signature then
     signature = new
@@ -576,7 +594,7 @@ BuildReminders = function()
       if d.own then
         row[#row + 1] = { own = d.own }
       else
-        local item = BuildItem(d, size, spacing)
+        local item = BuildItem(d, spacing)
         slots[#slots + 1] = item
         row[#row + 1] = { slot = item }
       end
@@ -585,7 +603,7 @@ BuildReminders = function()
   R.Scan(true)
 end
 
--- A class's own item (from its Build, out of combat): { anchor, edge, active(fighting) }, and onActive(on) for
+-- A class's own item (from its Build, out of combat): { anchor, edge, size, active(fighting) }, and onActive(on) for
 -- an item shown by its own frame's opacity (the seal), told on every update. nil: none (the item is off).
 function R.SetOwnItem(key, item)
   ownItems[key] = item
@@ -723,8 +741,8 @@ local function UpdatePreview()
   end
   preview:SetFrameLevel(area:GetFrameLevel() + 20)
   for _, tex in ipairs(preview.icons) do tex:Hide() end
-  local size, spacing = P:Get("iconSize"), P:Get("rowSpacing")
-  local n = 0
+  local spacing = P:Get("rowSpacing")
+  local n, x = 0, 0
   for _, key in ipairs(R.Order()) do
     local entry = byKey[key]
     if R.Enabled(classFile, entry) then
@@ -736,8 +754,10 @@ local function UpdatePreview()
         preview.icons[n] = tex
       end
       tex:ClearAllPoints()
+      local size = R.IconSize(classFile, entry)
       tex:SetSize(size, size)
-      tex:SetPoint("TOPRIGHT", area, "TOPRIGHT", -(n - 1) * (size + spacing), 0)
+      tex:SetPoint("TOPRIGHT", area, "TOPRIGHT", -x, (size - P:Get("iconSize")) / 2)
+      x = x + size + spacing
       tex:SetTexture(R.Icon(entry))
       local look = entry.previewAlpha and entry.previewAlpha()
       if look == nil then
@@ -758,16 +778,17 @@ function R.Update()
   local area = P.areas.situational
   if area and (not rowStart or rowStart[1] ~= area) then rowStart = { area, "TOPRIGHT", 0, 0 } end
   local at = area and rowStart
+  local above = P:Get("iconSize")  -- the size of the item `at` belongs to (the area's height at the row's start)
   local editing = P.unlocked and true or false
   local resting = Resting()
   for _, place in ipairs(row) do
     if place.own then
       local item = ownItems[place.own]
       if item then
-        if at then Moved(pcall(Place, item.anchor, at)) end
+        if at then Moved(pcall(Place, item.anchor, at, (item.size - above) / 2)) end
         local active = item.active(fighting) and not editing
         if item.onActive then item.onActive(active) end  -- an item that shows by its own frame's opacity (the seal)
-        if active then at = item.edge end
+        if active then at, above = item.edge, item.size end
       end
     else
       local slot = place.slot
@@ -812,8 +833,8 @@ function R.Update()
           end))
         end
       end
-      if at then Moved(pcall(Place, slot.anchor, at)) end
-      if show then at = slot.edge end
+      if at then Moved(pcall(Place, slot.anchor, at, (slot.size - above) / 2)) end
+      if show then at, above = slot.edge, slot.size end
     end
   end
   UpdatePreview()
